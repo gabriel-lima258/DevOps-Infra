@@ -143,3 +143,27 @@ output "security_group_msk_id" {
   value       = module.msk.security_group_id
 }
 
+output "eks_cluster_name" {
+  description = "The name of the EKS cluster"
+  value       = aws_eks_cluster.cluster.name
+}
+
+output "eks_cluster_arn" {
+  description = "The ARN of the EKS cluster"
+  value       = aws_eks_cluster.cluster.arn
+}
+
+output "eks_cluster_endpoint" {
+  description = "The Kubernetes API endpoint of the EKS cluster"
+  value       = aws_eks_cluster.cluster.endpoint
+}
+
+output "eks_cluster_version" {
+  description = "The Kubernetes version of the EKS cluster"
+  value       = aws_eks_cluster.cluster.version
+}
+
+output "security_group_eks_id" {
+  description = "The ID of the additional EKS cluster security group"
+  value       = aws_security_group.cluster.id
+}

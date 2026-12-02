@@ -4,36 +4,30 @@ Com a VPC, o projeto deixou de ter um `main.tofu` único. Agora cada assunto fic
 
 ## A estrutura atual
 
-> **Atualização (ambientes):** o root module saiu da raiz e virou **uma pasta por ambiente** (`envs/dev`, `envs/prod`). Os arquivos abaixo existem **em cada** pasta de env. Ver [24-multiplos-ambientes.md](24-multiplos-ambientes.md).
+> **Atualização (2026-12-02):** depois de passar um tempo em `envs/dev` e `envs/prod` (doc 24), o root module **voltou para a raiz**. O ambiente agora é um arquivo de valores (`dev.tfvars`, `prod.tfvars`), ver [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md).
 
 ```
 devops/
-├── .env                    # credenciais (compartilhadas)
-├── modules/
-│   ├── vpc/                # MÓDULO: VPC, 12 subnets em grupos, IGW, NAT, route tables (docs 21-22)
-│   │   ├── main.tofu, variables.tofu, outputs.tofu, locals.tofu
-│   ├── ec2/                # MÓDULO: chave + key pair + .pem, SG (dynamic), EC2, Elastic IP (doc 23)
-│   │   ├── main.tofu, security_group.tofu, variables.tofu, outputs.tofu
-│   ├── rds/                # MÓDULO: subnet group, parameter group, SG, RDS PostgreSQL (doc 26)
-│   │   ├── main.tofu, security_group.tofu, variables.tofu, outputs.tofu
-│   ├── elasticache/        # MÓDULO: SG + ElastiCache Serverless Valkey (doc 27)
-│   │   ├── main.tofu, security_group.tofu, variables.tofu, outputs.tofu
-│   └── msk/                # MÓDULO: SG + MSK Serverless Kafka (doc 28)
-│       ├── main.tofu, security_group.tofu, variables.tofu, outputs.tofu
-└── envs/
-    ├── dev/                # root module do ambiente development
-    │   ├── providers.tofu  # bloco terraform (versões + backend) e provider "aws"
-    │   ├── data.tofu       # data sources: seu IP, AMI Ubuntu
-    │   ├── vpc.tofu        # CHAMA modules/vpc (source = "../../modules/vpc")
-    │   ├── ec2.tofu        # CHAMA modules/ec2 (bastion; rancher comentado)
-    │   ├── rds.tofu        # CHAMA modules/rds (module "database")
-    │   ├── elasticache.tofu # CHAMA modules/elasticache (module "elasticache")
-    │   ├── msk.tofu        # CHAMA modules/msk (module "msk")
-    │   ├── local.tofu      # context_name, my_public_ip, common_tags, configs de SG
-    │   ├── variables.tofu  # valores do ambiente (environment, CIDRs, subnets...)
-    │   ├── outputs.tofu    # repassa outputs dos módulos
-    │   └── .terraform.lock.hcl
-    └── prod/               # mesmos arquivos, valores de production
+├── .env                    # credenciais (fora do git)
+├── providers.tofu          # bloco terraform (versões + backend S3 com key por ambiente) e provider "aws"
+├── data.tofu               # data sources: seu IP, AMI Ubuntu
+├── vpc.tofu                # CHAMA modules/vpc (source = "./modules/vpc")
+├── ec2.tofu                # CHAMA modules/ec2 (bastion; rancher comentado)
+├── rds.tofu                # CHAMA modules/rds (module "database")
+├── elasticache.tofu        # CHAMA modules/elasticache (module "elasticache")
+├── msk.tofu                # CHAMA modules/msk (module "msk")
+├── eks.tofu                # recursos diretos: IAM role, SG, log group e cluster EKS (doc 30)
+├── local.tofu              # context_name, my_public_ip, common_tags, configs de SG, nome do cluster
+├── variables.tofu          # DECLARAÇÕES + defaults (os de development)
+├── outputs.tofu            # repassa outputs dos módulos + EKS
+├── example.tfvars          # modelo versionado dos valores
+├── dev.tfvars, prod.tfvars # VALORES de cada ambiente (fora do git)
+└── modules/
+    ├── vpc/                # MÓDULO: VPC, 12 subnets em grupos, IGW, NAT, route tables (docs 21-22)
+    ├── ec2/                # MÓDULO: chave + key pair + .pem, SG (dynamic), EC2, Elastic IP (doc 23)
+    ├── rds/                # MÓDULO: subnet group, parameter group, SG, RDS PostgreSQL (doc 26)
+    ├── elasticache/        # MÓDULO: SG + ElastiCache Serverless Valkey (doc 27)
+    └── msk/                # MÓDULO: SG + MSK Serverless Kafka (doc 28)
 ```
 
 | Arquivo | O que vai nele |
@@ -47,6 +41,8 @@ devops/
 | `local.tofu` | Valores calculados (`locals`), ver [06-variaveis.md](06-variaveis.md#locals-valores-derivados) |
 | `variables.tofu` | Entradas (ver [06-variaveis.md](06-variaveis.md)) |
 | `outputs.tofu` | Saídas (ver [07-outputs.md](07-outputs.md)) |
+| `eks.tofu` | O cluster EKS e suas peças, **sem módulo** (ver [30-eks.md](30-eks.md)) |
+| `*.tfvars` | Os **valores** de cada ambiente (ver [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md)) |
 
 ## Como o OpenTofu enxerga isso
 

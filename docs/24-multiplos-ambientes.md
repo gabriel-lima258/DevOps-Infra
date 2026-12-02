@@ -2,6 +2,8 @@
 
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Módulos: [21-modules.md](21-modules.md)
 
+> 📦 **Histórico (2026-12-02):** as pastas `envs/dev` e `envs/prod` foram **removidas**. O código voltou para a raiz, uma cópia só, e o ambiente agora é escolhido por `-var-file=dev.tfvars` / `prod.tfvars` (a abordagem "Uma pasta + `-var-file`" da tabela do [ponto 2](#2-código-duplicado-os-ambientes-já-divergiram)). Ver **[29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md)**. Este doc fica como registro de por que a mudança foi feita.
+
 ## Por que separar ambientes
 
 Até aqui havia **um** root module na raiz do projeto, que era o ambiente. Agora há duas pastas, cada uma um ambiente completo e independente:

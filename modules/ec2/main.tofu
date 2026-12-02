@@ -39,6 +39,6 @@ resource "aws_instance" "main" {
 
   lifecycle {
     prevent_destroy = false
-    ignore_changes = [ami]
+    ignore_changes  = [ami]
   }
 }

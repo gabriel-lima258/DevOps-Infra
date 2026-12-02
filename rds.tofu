@@ -1,5 +1,5 @@
 module "database" {
-  source = "../../modules/rds"
+  source = "./modules/rds"
 
   db_name                = var.db_name
   db_identifier          = "${var.environment}-${var.db_identifier}"

@@ -1,5 +1,5 @@
 module "elasticache" {
-  source = "../../modules/elasticache"
+  source = "./modules/elasticache"
 
   cache_name           = "${var.environment}-${local.context_name}-valkey"
   engine               = "valkey"

@@ -1,17 +1,19 @@
 variable "aws_region" {
-  default = "us-east-1"
+  description = "AWS region (also used by the S3 backend)"
+  type        = string
+  default     = "us-east-1"
 }
 
 variable "environment" {
   description = "The environment for the S3 bucket (development, homolog, production)"
   type        = string
-  default     = "production"
+  default     = "development"
 }
 
 variable "vpc_cidr_block" {
   description = "The CIDR block for the VPC"
   type        = string
-  default     = "172.26.0.0/16"
+  default     = "172.25.0.0/16"
 }
 
 variable "vpc_name" {
@@ -28,9 +30,9 @@ variable "subnet_pub_config" {
   })))
   default = {
     public = {
-      "pub_a" = { cidr_block = "172.26.1.0/24", az = "a" },
-      "pub_b" = { cidr_block = "172.26.2.0/24", az = "b" },
-      "pub_c" = { cidr_block = "172.26.3.0/24", az = "c" }
+      "pub_a" = { cidr_block = "172.25.1.0/24", az = "a" },
+      "pub_b" = { cidr_block = "172.25.2.0/24", az = "b" },
+      "pub_c" = { cidr_block = "172.25.3.0/24", az = "c" }
     }
   }
 }
@@ -43,19 +45,19 @@ variable "subnet_pvt_config" {
   })))
   default = {
     management = {
-      "pvt_mgmt_a" = { cidr_block = "172.26.4.0/24", az = "a" },
-      "pvt_mgmt_b" = { cidr_block = "172.26.5.0/24", az = "b" },
-      "pvt_mgmt_c" = { cidr_block = "172.26.6.0/24", az = "c" }
+      "pvt_mgmt_a" = { cidr_block = "172.25.4.0/24", az = "a" },
+      "pvt_mgmt_b" = { cidr_block = "172.25.5.0/24", az = "b" },
+      "pvt_mgmt_c" = { cidr_block = "172.25.6.0/24", az = "c" }
     },
     cluster = {
-      "pvt_cluster_a" = { cidr_block = "172.26.7.0/24", az = "a" },
-      "pvt_cluster_b" = { cidr_block = "172.26.8.0/24", az = "b" },
-      "pvt_cluster_c" = { cidr_block = "172.26.9.0/24", az = "c" }
+      "pvt_cluster_a" = { cidr_block = "172.25.7.0/24", az = "a" },
+      "pvt_cluster_b" = { cidr_block = "172.25.8.0/24", az = "b" },
+      "pvt_cluster_c" = { cidr_block = "172.25.9.0/24", az = "c" }
     },
     database = {
-      "pvt_db_a" = { cidr_block = "172.26.10.0/24", az = "a" },
-      "pvt_db_b" = { cidr_block = "172.26.11.0/24", az = "b" },
-      "pvt_db_c" = { cidr_block = "172.26.12.0/24", az = "c" }
+      "pvt_db_a" = { cidr_block = "172.25.10.0/24", az = "a" },
+      "pvt_db_b" = { cidr_block = "172.25.11.0/24", az = "b" },
+      "pvt_db_c" = { cidr_block = "172.25.12.0/24", az = "c" }
     }
   }
 }
@@ -212,20 +214,20 @@ variable "db_security_group_config" {
 
 variable "db_backup_retention_period" {
   description = "The number of days to retain backup copies"
-  type = string
-  default = "10"
+  type        = string
+  default     = "10"
 }
 
 variable "db_backup_window" {
   description = "The time window for database backups"
-  type = string
-  default = "02:00-03:00"
+  type        = string
+  default     = "02:00-03:00"
 }
 
 variable "db_maintenance_window" {
   description = "The maintenance window for the DB instance"
-  type = string
-  default = "Mon:03:00-Mon:04:00"
+  type        = string
+  default     = "Mon:03:00-Mon:04:00"
 }
 
 # ElastiCache Serverless
@@ -316,4 +318,59 @@ variable "msk_security_group_config" {
     }))
   })
   default = null
+}
+
+## EKS cluster
+variable "cluster_name" {
+  description = "The name of the EKS cluster"
+  type        = string
+  default     = "algadelivery"
+}
+
+variable "cluster_version" {
+  description = "The version of the EKS cluster"
+  type        = string
+  default     = "1.37"
+}
+
+variable "cluster_authentication_mode" {
+  description = "The authentication mode for the EKS cluster"
+  type        = string
+  default     = "API_AND_CONFIG_MAP"
+}
+
+variable "cluster_bootstrap_cluster_creator_admin_permissions" {
+  description = "Whether to grant admin permissions to the bootstrap cluster creator"
+  type        = bool
+  default     = true
+}
+
+variable "cluster_endpoint_access" {
+  description = "The endpoint access configuration for the EKS cluster"
+  type = object({
+    public  = bool
+    private = bool
+  })
+  default = {
+    public  = true
+    private = true
+  }
+}
+
+variable "cluster_upgrade_policy_support_type" {
+  description = "The support type for the EKS cluster upgrade policy"
+  type        = string
+  default     = "STANDARD"
+}
+
+variable "cluster_log_types" {
+  description = "The types of logs to enable for the EKS cluster"
+  type        = list(string)
+  default     = ["api", "authenticator"]
+}
+
+variable "cluster_log_retention_in_days" {
+  description = "The number of days to retain the EKS cluster logs"
+  type        = number
+  default     = 7
 }

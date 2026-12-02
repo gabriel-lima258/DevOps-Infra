@@ -1,5 +1,5 @@
 module "msk" {
-  source = "../../modules/msk"
+  source = "./modules/msk"
 
   cluster_name          = "${var.environment}-${local.context_name}-msk"
   subnet_ids            = module.vpc.subnet_pvt_ids["management"]

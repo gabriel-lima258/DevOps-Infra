@@ -33,12 +33,14 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 21 | [21-modules.md](21-modules.md) | Modules: inputs, outputs, escopo isolado, refatorar sem destruir (`moved`) |
 | 22 | [22-modulo-vpc-grupos-de-subnets.md](22-modulo-vpc-grupos-de-subnets.md) | Módulo VPC com grupos de subnets: `map(map(object))`, achatamento com `merge(...)`, outputs agrupados, `moved` por chave |
 | 23 | [23-modulo-ec2.md](23-modulo-ec2.md) | Módulo EC2: um módulo chamado 2× (bastion/rancher), SG como `object`, `count` no EIP, nomes únicos, migração |
-| 24 | [24-multiplos-ambientes.md](24-multiplos-ambientes.md) | Múltiplos ambientes: `envs/dev` e `envs/prod`, state por ambiente, como rodar, riscos |
+| 24 | [24-multiplos-ambientes.md](24-multiplos-ambientes.md) | Múltiplos ambientes com pastas `envs/dev` e `envs/prod` (histórico: substituído pelo 29) |
 | 25 | [25-lifecycle.md](25-lifecycle.md) | `lifecycle`: `ignore_changes`, `prevent_destroy`, `create_before_destroy`, `replace_triggered_by` |
 | 26 | [26-modulo-rds.md](26-modulo-rds.md) | Módulo RDS: PostgreSQL gerenciado passo a passo (subnet group, parameter group, SG, instância, senha, túnel) |
 | 27 | [27-modulo-elasticache.md](27-modulo-elasticache.md) | Módulo ElastiCache: Valkey Serverless (cache em memória, limites de GB/ECPU, SG, default com `!= null`, TLS, custos) |
 | 28 | [28-modulo-msk.md](28-modulo-msk.md) | Módulo MSK: Kafka Serverless (mensageria/eventos, tópicos e partições, autenticação IAM, data source dependente de recurso, DNS na VPC, custos 💲💲) |
-| 29 | [29-comandos.md](29-comandos.md) | Cheat sheet de comandos |
+| 29 | [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md) | Ambientes com `.tfvars`: um root module na raiz, `-var-file`, backend com variável, `example.tfvars`, riscos |
+| 30 | [30-eks.md](30-eks.md) | EKS: Kubernetes gerenciado (control plane x nodes, IAM role, SG, logs, modos de autenticação, testar com `kubectl`, custos 💲) |
+| 31 | [31-comandos.md](31-comandos.md) | Cheat sheet de comandos |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -49,29 +51,33 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 ```
 devops/
 ├── .env                   # credenciais AWS (fora do git)
-├── .gitignore             # .env, .terraform/, *.tfstate, *.pem...
+├── .gitignore             # .env, .terraform/, *.tfstate, *.pem, *.tfvars (menos example.tfvars)...
+├── providers.tofu         # versões, backend S3 (key por var.environment) e provider aws
+├── data.tofu · local.tofu · variables.tofu · outputs.tofu
+├── vpc.tofu · ec2.tofu · rds.tofu · elasticache.tofu · msk.tofu   # chamadas dos módulos
+├── eks.tofu               # EKS: IAM role, SG, log group, cluster (direto na raiz, sem módulo)
+├── example.tfvars         # modelo versionado dos valores
+├── dev.tfvars · prod.tfvars   # valores de cada ambiente (fora do git)
 ├── modules/
 │   ├── vpc/               # MÓDULO: VPC, 12 subnets em grupos, IGW, NAT regional, route tables
 │   ├── ec2/               # MÓDULO: chave + key pair + .pem, SG (dynamic), EC2, Elastic IP (count)
 │   ├── rds/               # MÓDULO: subnet group, parameter group, SG, RDS PostgreSQL
 │   ├── elasticache/       # MÓDULO: SG + ElastiCache Serverless (Valkey)
 │   └── msk/               # MÓDULO: SG + MSK Serverless (Kafka, auth IAM)
-├── envs/
-│   ├── dev/               # ambiente development (root module): providers, data, vpc, ec2, rds, elasticache, msk, local, variables, outputs
-│   └── prod/              # ambiente production: mesmos arquivos, valores de prod
 └── docs/                  # esta documentação (+ fluxo-opentofu.png)
 ```
 
 - **OpenTofu:** 1.13.1
-- **Providers:** `hashicorp/aws` 6.69.1 (`~> 6.0`), `hashicorp/http` (`~> 3.0`), `hashicorp/tls` (`~> 4.0`), `hashicorp/local` (`~> 2.0`). Um `.terraform.lock.hcl` por ambiente
+- **Providers:** `hashicorp/aws` 6.69.1 (`~> 6.0`), `hashicorp/http` (`~> 3.0`), `hashicorp/tls` (`~> 4.0`), `hashicorp/local` (`~> 2.0`), `hashicorp/random` (`~> 3.7`). Um `.terraform.lock.hcl` na raiz
 - **Região:** `us-east-1`
+- **Ambiente = arquivo de valores:** o mesmo código serve dev e prod; o `-var-file` escolhe os valores **e** o state ([doc 29](29-ambientes-com-tfvars.md)).
 
-| Ambiente | State | VPC | Status |
-|----------|-------|-----|--------|
-| `envs/dev` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` | 💤 destruído (state vazio, custo zero). O código tem 43 recursos: `tofu apply` recria tudo |
-| `envs/prod` | `algadelivery/production/remote.tfstate` | `172.26.0.0/16` | ⏸️ rode `tofu init -reconfigure` antes do primeiro plan |
+| Ambiente | Valores | State | VPC | Status |
+|----------|---------|-------|-----|--------|
+| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` | 💤 destruído em 2026-12-02 (state vazio, custo zero), depois do teste do EKS |
+| production | `prod.tfvars` | `algadelivery/production/remote.tfstate` | `172.26.0.0/16` | ⏸️ nunca aplicado (`tofu init -reconfigure -var-file=prod.tfvars`) |
 
-- **Em cada ambiente:** `module.vpc` (VPC, 3 públicas + 9 privadas em grupos management/cluster/database, IGW, NAT regional 💲, route tables) e `module.bastion` (EC2 Ubuntu `t3.micro`, Elastic IP, SG via `dynamic`, key pair + `.pem`). `module.database` (RDS PostgreSQL 18 `db.t4g.micro` nas subnets database, senha no Secrets Manager; backup 10 dias + janela de manutenção). `module.elasticache` (Valkey Serverless 8 nas subnets management, SG 6379; ⚠️ `prevent_destroy = true` e mínimos cobrados ~US$ 67/mês). `module.msk` (Kafka Serverless nas subnets management, auth IAM na 9098; 💲💲 ~US$ 547/mês e `prevent_destroy = true`). VPC com DNS hostnames ligado. `module.rancher` está comentado.
+- **Em cada ambiente:** `module.vpc` (VPC, 3 públicas + 9 privadas em grupos management/cluster/database, IGW, NAT regional 💲, route tables) e `module.bastion` (EC2 Ubuntu `t3.micro`, Elastic IP, SG via `dynamic`, key pair + `.pem`). `module.database` (RDS PostgreSQL 18 `db.t4g.micro` nas subnets database, senha no Secrets Manager; backup 10 dias + janela de manutenção). `module.elasticache` (Valkey Serverless 8 nas subnets management, SG 6379; ⚠️ `prevent_destroy = true` e mínimos cobrados ~US$ 67/mês). `module.msk` (Kafka Serverless nas subnets management, auth IAM na 9098; 💲💲 ~US$ 547/mês e `prevent_destroy = true`). **EKS** (`eks.tofu`: control plane Kubernetes 1.37 nas subnets cluster, sem nodes; 💲 US$ 0,10/h). VPC com DNS hostnames ligado. `module.rancher` está comentado.
 - Pendências e riscos: [ARQUITETURA.md](ARQUITETURA.md#pendências).
 
 ## Rodando rápido
@@ -79,12 +85,13 @@ devops/
 ![Fluxo de trabalho OpenTofu](fluxo-opentofu.png)
 
 ```bash
-cd envs/dev       # o AMBIENTE é a pasta (envs/dev ou envs/prod)
-source ../../.env # carrega as credenciais AWS no terminal
-tofu init         # baixa os providers e configura o backend S3 (prod, 1ª vez: tofu init -reconfigure)
-tofu plan         # mostra o que vai mudar
-tofu apply        # aplica (pede confirmação "yes")
-tofu show         # mostra o que está no state
-tofu output       # mostra os outputs (ARN, domínio…)
-tofu destroy      # remove tudo que o projeto criou
+source .env                                    # credenciais AWS (na RAIZ do projeto)
+tofu init -reconfigure -var-file=dev.tfvars    # providers + backend S3 do ambiente (prod: prod.tfvars)
+tofu plan    -var-file=dev.tfvars              # mostra o que vai mudar
+tofu apply   -var-file=dev.tfvars              # aplica (pede confirmação "yes")
+tofu show                                      # mostra o que está no state
+tofu output                                    # mostra os outputs (ARN, endpoint…)
+tofu destroy -var-file=dev.tfvars              # remove tudo que o projeto criou
 ```
+
+> Primeira vez num clone novo: `cp example.tfvars dev.tfvars` (os `.tfvars` de ambiente ficam fora do Git).

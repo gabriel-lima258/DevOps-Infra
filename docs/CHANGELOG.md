@@ -2,6 +2,20 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-02 (código de volta à raiz com `.tfvars` + EKS)
+
+**Código**
+- **Reestruturação:** `envs/dev` e `envs/prod` removidos; os `.tofu` voltaram para a **raiz** (uma cópia só, `source = "./modules/..."`). O ambiente é escolhido por `-var-file=dev.tfvars` / `prod.tfvars` (fora do Git). O backend continua com `key = "algadelivery/${var.environment}/remote.tfstate"` (mesma key de antes: o state do dev foi reaproveitado sem migração).
+- **Novo `eks.tofu`** (direto na raiz, sem módulo): `aws_eks_cluster` (k8s **1.37**, `API_AND_CONFIG_MAP`, admin para quem cria, endpoint público + privado, `upgrade_policy = STANDARD`, logs `api`/`audit`/`authenticator`) nas 3 subnets **cluster**, `aws_iam_role` + `AmazonEKSClusterPolicy`, `aws_security_group` e `aws_cloudwatch_log_group` (7 dias). 8 variáveis `cluster_*`, `local.eks_api_port`.
+- **Correções da revisão:** 🔴 nome do log group (`/aws/eks/algadelivery/cluster` ≠ nome real do cluster → o EKS criaria outro, sem retenção) resolvido com `local.eks_cluster_name`; 🔴 `dev/prod.tfvars` com `eks_*` (variáveis inexistentes, ignoradas com warning) → `cluster_endpoint_access`, `cluster_log_types`, `cluster_log_retention_in_days`; 🔴 `prod.tfvars` com o CIDR do dev → `172.26.x`; SG do EKS de `0.0.0.0/0` sem egress → 443 da VPC + egress + tags; role `-cluster-role` com tags; 5 outputs do EKS; `aws_region` com `type`/`description`; rancher comentado (`./modules/ec2`, `instance_type`/key pair trocados); `example.tfvars` novo + `!example.tfvars` no `.gitignore`.
+- `tofu fmt -recursive` (também `modules/ec2/main.tofu` e `modules/rds/variables.tofu`, pendentes desde outubro). `validate` ✅.
+- dev: state tinha sobras (VPC, 9 subnets, 2 SGs do MSK). `plan -target=module.vpc -target=aws_eks_cluster.cluster` = **24 to add**; `apply` ✅ (cluster em **11m37s**); `kubectl get svc` ✅, `get nodes` vazio (sem node group), um só log group com 7 dias. `destroy` = **36 destroyed** (~3 min): state vazio e nada do projeto na AWS. Testado também: variável não declarada no tfvars = só warning; `plan -var-file=prod.tfvars` com o init de dev = `Backend initialization required`.
+
+**Docs**
+- Novo `29-ambientes-com-tfvars.md`: antes x agora, backend com variável e o `init` com `-var-file`, `-reconfigure` x `-migrate-state`, arquivos de valores e `.gitignore`, o que foi corrigido na migração (variável não declarada = só warning), 5 pontos de atenção.
+- Novo `30-eks.md`: Kubernetes e EKS, control plane x nodes, passos 1–5 (role, SG, cluster com tabela de argumentos, modos de autenticação, logs e o bug do nome, variáveis/outputs), plan/apply reais, como testar com `kubectl`, custos, validação e 7 pontos de atenção (node group sugerido, módulo, API pública, recriação, access entries, state com sobras, `prevent_destroy`).
+- `29-comandos.md` → **`31-comandos.md`** (ambientes com `-var-file`, seção EKS). `24` marcado como histórico. `ARQUITETURA.md` (EKS no diagrama e no ASCII, tabela 48, fluxos, ambientes por tfvars, pendências, histórico), README (árvore, tabela, rodando rápido), `10` (árvore).
+
 ## 2026-10-23 (módulo MSK: Kafka Serverless)
 
 **Código**

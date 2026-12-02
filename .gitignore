@@ -23,6 +23,7 @@ terraform.rc
 *.tfvars
 *.tfvars.json
 !*.example.tfvars
+!example.tfvars
 
 # Arquivos de plano
 *.tfplan

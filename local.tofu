@@ -53,7 +53,7 @@ locals {
     ]
   }
 
-   db_security_group_config = var.db_security_group_config != null ? var.db_security_group_config : {
+  db_security_group_config = var.db_security_group_config != null ? var.db_security_group_config : {
     name        = "${var.environment}-${local.context_name}-db-sg"
     description = "Security group for DB instance"
     ingress_rules = [
@@ -101,7 +101,7 @@ locals {
     ]
   }
 
-    msk_security_group_config = var.msk_security_group_config != null ? var.msk_security_group_config : {
+  msk_security_group_config = var.msk_security_group_config != null ? var.msk_security_group_config : {
     name        = "${var.environment}-${local.context_name}-msk-sg"
     description = "Security group for MSK Serverless cluster in ${var.environment}"
     ingress_rules = [
@@ -124,4 +124,6 @@ locals {
     ]
   }
 
+  eks_api_port     = 443
+  eks_cluster_name = "${var.environment}-${var.cluster_name}-cluster"
 }

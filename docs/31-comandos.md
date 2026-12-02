@@ -1,10 +1,10 @@
-# 29. Cheat sheet de comandos
+# 31. Cheat sheet de comandos
 
 > Endereços com `for_each` levam aspas e colchetes: use aspas simples no terminal, ex.: `tofu state show 'aws_subnet.public["public_a"]'`.
 
 Visão geral do ciclo em [04-fluxo-de-trabalho.md](04-fluxo-de-trabalho.md).
 
-Antes de tudo, entre na pasta do ambiente e carregue as credenciais: `cd envs/dev && source ../../.env`
+Antes de tudo, fique na **raiz** do projeto e carregue as credenciais: `source .env`. O ambiente é escolhido pelo `-var-file` (doc 29): **todo** `init`, `plan`, `apply`, `destroy`, `console` e `import` leva `-var-file=dev.tfvars` (ou `prod.tfvars`).
 
 ## Básicos
 
@@ -110,13 +110,20 @@ echo 'type(["texto", 42, true])' | tofu console                 # ver o tipo de 
 tofu output -json | python3 -m json.tool                        # outputs agrupados por grupo
 ```
 
-## Ambientes (doc 24)
+## Ambientes (doc 29)
 
 ```bash
-cd envs/dev  && source ../../.env && tofu plan     # o ambiente é a PASTA
-cd envs/prod && tofu init -reconfigure             # 1ª vez em prod (.terraform copiado)
-pwd                                                 # confira o ambiente antes do apply
-diff -r envs/dev envs/prod -x .terraform -x '*.pem' # ver o que diverge entre os ambientes
+source .env                                          # na raiz, sempre
+tofu init -reconfigure -var-file=dev.tfvars          # aponta o backend para algadelivery/development/...
+tofu plan  -var-file=dev.tfvars
+tofu apply -var-file=dev.tfvars
+
+tofu init -reconfigure -var-file=prod.tfvars         # trocar para prod (não copia state)
+tofu plan  -var-file=prod.tfvars
+
+grep -E '"key"' .terraform/terraform.tfstate         # qual state está ligado agora?
+diff dev.tfvars prod.tfvars                          # o que muda entre os ambientes
+cp example.tfvars dev.tfvars                         # primeira vez num clone novo (tfvars fora do Git)
 ```
 
 ## Módulo EC2 (doc 23)
@@ -181,6 +188,34 @@ aws kafka get-bootstrap-brokers --cluster-arn "$(tofu output -raw msk_arn)"   # 
 ./kafka-topics.sh --bootstrap-server $BOOT --command-config ~/client.properties --list
 ./kafka-topics.sh --bootstrap-server $BOOT --command-config ~/client.properties \
   --create --topic pedidos --partitions 3
+```
+
+## EKS (doc 30)
+
+```bash
+# subir só a rede + o cluster (sem RDS, Valkey, MSK, bastion)
+tofu plan  -var-file=dev.tfvars -target=module.vpc -target=aws_eks_cluster.cluster -out=eks.tfplan
+tofu apply eks.tfplan                                                  # ~10 min
+
+# kubeconfig + testes
+aws eks update-kubeconfig --region us-east-1 --name development-algadelivery-cluster
+kubectl cluster-info
+kubectl get svc                     # o Service "kubernetes" (a própria API)
+kubectl get ns                      # default, kube-system, kube-public, kube-node-lease
+kubectl get nodes                   # "No resources found": o projeto ainda não tem node group
+kubectl auth whoami                 # quem você é para o Kubernetes
+
+# consultas na AWS (só leitura)
+aws eks describe-cluster --name development-algadelivery-cluster \
+  --query 'cluster.{status:status,version:version,endpoint:endpoint,auth:accessConfig.authenticationMode}'
+aws eks list-access-entries --cluster-name development-algadelivery-cluster
+aws logs describe-log-groups --log-group-name-prefix /aws/eks/development-algadelivery-cluster \
+  --query 'logGroups[].{name:logGroupName,retention:retentionInDays}'
+aws eks describe-cluster-versions --query 'clusterVersions[].[clusterVersion,status]' --output table
+
+# destruir (o destroy completo também limpa a VPC)
+tofu destroy -var-file=dev.tfvars
+kubectl config delete-context arn:aws:eks:us-east-1:<conta>:cluster/development-algadelivery-cluster
 ```
 
 ## Outputs
