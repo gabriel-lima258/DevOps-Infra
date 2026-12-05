@@ -266,6 +266,48 @@ tofu import -var-file=dev.tfvars 'aws_eks_addon.main["coredns"]' development-alg
 tofu import -var-file=dev.tfvars aws_eks_node_group.default development-algadelivery-cluster:algadelivery-ng-default
 ```
 
+## EBS CSI driver e volumes (doc 34)
+
+```bash
+# versões do add-on
+aws eks describe-addon-versions --kubernetes-version 1.37 --addon-name aws-ebs-csi-driver \
+  --query 'addons[].addonVersions[].[addonVersion, compatibilities[0].defaultVersion]' --output table
+
+# driver, identidade (IRSA) e StorageClass
+kubectl get pods -n kube-system -l app.kubernetes.io/name=aws-ebs-csi-driver
+kubectl describe sa ebs-csi-controller-sa -n kube-system | grep role-arn
+kubectl get sc                                   # gp3 (default)
+
+# volume de teste
+kubectl apply -f k8s/pvc-demo.yaml
+kubectl get pvc,pv
+kubectl exec dados-demo -- cat /dados/registro.txt
+kubectl delete -f k8s/pvc-demo.yaml
+
+# EBS criados pelo driver (devem sumir antes do destroy)
+aws ec2 describe-volumes --filters Name=tag:ebs.csi.aws.com/cluster,Values=true \
+  --query 'Volumes[].[VolumeId,AvailabilityZone,Size,State]' --output table
+kubectl delete pvc --all -A                      # ANTES do tofu destroy
+```
+
+## Recurso existe na AWS mas não no state (doc 33)
+
+```bash
+# 1) arquivo temporário com um bloco por recurso órfão
+cat > zz_import_tmp.tofu <<'HCL'
+import {
+  to = module.vpc.aws_nat_gateway.main
+  id = "nat-xxxxxxxx"
+}
+HCL
+# 2) -target só nos endereços importados: o plan deve dizer "N to import, 0 to add, 0 to destroy"
+tofu plan -var-file=dev.tfvars -target=module.vpc.aws_nat_gateway.main -out=import.tfplan
+tofu apply import.tfplan
+rm zz_import_tmp.tofu
+# alternativa via CLI (falha se algum provider depender de recurso que não existe)
+tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
+```
+
 ## Outputs
 
 Detalhes em [07-outputs.md](07-outputs.md).

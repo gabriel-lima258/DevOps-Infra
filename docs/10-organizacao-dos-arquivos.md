@@ -17,7 +17,8 @@ devops/
 ├── elasticache.tofu        # CHAMA modules/elasticache (module "elasticache")
 ├── msk.tofu                # CHAMA modules/msk (module "msk")
 ├── eks.tofu                # recursos diretos: IAM role, SG, log group e cluster EKS (doc 30)
-├── eks_addons.tofu         # recursos diretos: add-ons do EKS com for_each (doc 33)
+├── eks_addons.tofu         # recursos diretos: add-ons do EKS com for_each (doc 33) + CSI driver/IRSA (doc 34)
+├── eks_storage_class.tofu  # recursos Kubernetes: StorageClass gp3 (doc 34)
 ├── eks_nodegroup.tofu      # recursos diretos: role dos nodes, policies e node group (doc 32)
 ├── local.tofu              # context_name, my_public_ip, common_tags, configs de SG, nome do cluster
 ├── variables.tofu          # DECLARAÇÕES + defaults (os de development)
@@ -44,7 +45,8 @@ devops/
 | `variables.tofu` | Entradas (ver [06-variaveis.md](06-variaveis.md)) |
 | `outputs.tofu` | Saídas (ver [07-outputs.md](07-outputs.md)) |
 | `eks.tofu` | O cluster EKS e suas peças, **sem módulo** (ver [30-eks.md](30-eks.md)) |
-| `eks_addons.tofu` | Os add-ons gerenciados do EKS (ver [33-eks-addons.md](33-eks-addons.md)) |
+| `eks_addons.tofu` | Os add-ons gerenciados do EKS (ver [33-eks-addons.md](33-eks-addons.md)) e o EBS CSI driver com OIDC + role (ver [34](34-eks-ebs-csi-driver.md)) |
+| `eks_storage_class.tofu` | Objetos **do Kubernetes** (provider `kubernetes`): StorageClass gp3 (ver [34](34-eks-ebs-csi-driver.md)) |
 | `eks_nodegroup.tofu` | Os nodes do EKS: role, policies e managed node group (ver [32-eks-node-group.md](32-eks-node-group.md)) |
 | `*.tfvars` | Os **valores** de cada ambiente (ver [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md)) |
 

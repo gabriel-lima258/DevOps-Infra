@@ -193,6 +193,60 @@ tofu plan -var-file=dev.tfvars -target=module.vpc -target=aws_eks_node_group.def
 
 Sem o passo 2, o próximo apply tenta **criar** o `coredns` e o node group de novo e falha com `ResourceInUseException` (já existem).
 
+### O desfecho: destroy, órfãos e import com blocos
+
+O dev acabou sendo destruído em vez de recuperado. Nesse caminho apareceram mais duas lições.
+
+**1. `DependencyViolation` ao apagar a VPC.** O `tofu destroy` apagou o cluster, os add-ons e as subnets privadas, mas parou na VPC:
+
+```
+Error: deleting EC2 VPC (vpc-075ce...): api error DependencyViolation:
+The vpc 'vpc-075ce...' has dependencies and cannot be deleted.
+```
+
+Na VPC ainda havia **10 recursos fora do state**: NAT regional, IGW, 3 subnets públicas, 2 route tables e 3 associações. Eles foram criados pelo `apply -target=module.vpc` das 13:27 UTC e não ficaram registrados no state. O OpenTofu só apaga o que conhece; a AWS não apaga uma VPC com coisas dentro.
+
+**2. `tofu import` da linha de comando não funcionou.** O código já tinha um `provider "kubernetes"` lendo o endpoint de `aws_eks_cluster.main`, e o cluster não existia mais:
+
+```
+Error: Invalid provider configuration
+  on providers.tofu line 40: provider "kubernetes" {
+The configuration for provider[...kubernetes] depends on values that cannot be determined until apply.
+```
+
+A solução foram os **blocos `import`** (OpenTofu ≥ 1.5), avaliados pelo `plan` normal, que aceita valores desconhecidos. Um arquivo temporário:
+
+```hcl
+# zz_import_tmp.tofu (apagado depois)
+import {
+  to = module.vpc.aws_nat_gateway.main
+  id = "nat-1f35ae25ca9e64bc1"
+}
+import {
+  to = module.vpc.aws_route_table_association.public["pub_a"]
+  id = "subnet-01a6241f04b9f327c/rtb-08c2b690955617603"   # formato: <subnet>/<route table>
+}
+# ... um bloco por recurso órfão
+```
+
+```bash
+tofu plan -var-file=dev.tfvars \
+  -target=module.vpc.aws_nat_gateway.main -target=module.vpc.aws_internet_gateway.main \
+  -target=module.vpc.aws_subnet.public -target=module.vpc.aws_route_table.public \
+  -target=module.vpc.aws_route_table.private -target=module.vpc.aws_route_table_association.public \
+  -out=import.tfplan                 # Plan: 10 to import, 0 to add, 1 to change, 0 to destroy
+tofu apply import.tfplan             # só registra no state, não cria nada
+rm zz_import_tmp.tofu
+tofu plan -destroy -var-file=dev.tfvars -out=destroy.tfplan   # 11 to destroy
+tofu apply destroy.tfplan            # 11 destroyed (NAT e IGW ~1 min)
+```
+
+O `-target` garante que o plan **só importe**: sem ele, o mesmo plan também criaria tudo que falta no código. O "1 to change" eram só atributos calculados do NAT (`secondary_allocation_ids`).
+
+Resultado: state vazio e, na AWS, nenhuma VPC, NAT, EIP, cluster, role ou OIDC provider do projeto. Custo zero.
+
+> O erro anterior, `Inconsistent dependency lock file ... hashicorp/kubernetes`, vinha do provider novo: resolve-se com `tofu init -upgrade -var-file=dev.tfvars`. O `-upgrade` também atualiza os outros providers dentro das faixas permitidas (aws 6.69.1 → 6.75.0). Confira o `.terraform.lock.hcl` no diff.
+
 ## O plan real (dev)
 
 Com o state vazio, rede + node group + add-ons:
@@ -259,6 +313,7 @@ O `nslookup` testa o **coredns**; o `curl` pelo nome testa os **três** juntos.
 | `tofu validate -var-file=dev.tfvars` | ✅ (depois de alinhar `aws_eks_cluster.main` em todos os arquivos) |
 | `tofu plan` (state vazio, `-target` VPC + node group + add-ons) | ✅ 42 to add · ⚠️ 3 warnings de variável não declarada |
 | `apply` no dev (13:08–13:17 UTC) | ⚠️ parcial: `vpc-cni` e `kube-proxy` `ACTIVE`; `coredns` `DEGRADED` e node group `CREATING`, ambos fora do state ([ver acima](#o-que-aconteceu-no-primeiro-apply-dev-2026-12-05)) |
+| `destroy` no dev | ⚠️ `DependencyViolation` (10 órfãos na VPC) → blocos `import` + `-target` (10 imported) → ✅ **11 destroyed**, state vazio, nada na AWS ([desfecho](#o-desfecho-destroy-órfãos-e-import-com-blocos)) |
 
 ## ⚠️ Pontos de atenção
 
@@ -298,13 +353,27 @@ E faça o node group esperar a rede dos pods: `depends_on = [aws_eks_addon.main]
 
 Se alguém mexer à mão num add-on (`kubectl edit daemonset aws-node`), o próximo upgrade pelo OpenTofu pode falhar por conflito. `resolve_conflicts_on_update = "OVERWRITE"` deixa claro que o código manda.
 
-### 6. Próximos add-ons úteis
+### 6. `provider "kubernetes"` no mesmo root module do cluster
+
+O código em andamento (`eks_storage_class.tofu`, StorageClass `gp3` do CSI driver) configura o provider com dados do cluster criado **no mesmo** `apply`:
+
+```hcl
+provider "kubernetes" {
+  host                   = aws_eks_cluster.main.endpoint
+  cluster_ca_certificate = base64decode(aws_eks_cluster.main.certificate_authority[0].data)
+  token                  = data.aws_eks_cluster_auth.main.token
+}
+```
+
+Funciona no apply feliz, mas quebra quando o cluster **não existe**: foi o que impediu o `tofu import` ([desfecho](#o-desfecho-destroy-órfãos-e-import-com-blocos)). Também quebra ao recriar o cluster. Saídas comuns: aplicar em duas etapas (`-target=aws_eks_cluster.main` primeiro) ou, melhor, separar os recursos `kubernetes_*` num **outro root module/state** que lê o cluster com `data "aws_eks_cluster"` (camadas, doc 10).
+
+### 7. Próximos add-ons úteis
 
 | Add-on | Para que | Precisa de |
 |--------|----------|------------|
 | `eks-pod-identity-agent` | Dar uma **role IAM a um pod** (ex.: o app de pedidos falar com o MSK, doc 28) | Nada extra |
 | `metrics-server` | `kubectl top` e autoscaling de pods (HPA) | Nada extra |
-| `aws-ebs-csi-driver` | Volumes persistentes (EBS) para pods | Role IAM (`service_account_role_arn` ou Pod Identity) |
+| ✅ `aws-ebs-csi-driver` | Volumes persistentes (EBS) para pods | Role IAM via IRSA: configurado no [doc 34](34-eks-ebs-csi-driver.md) |
 
 Com o map, instalar um deles é só mais uma linha: `metrics-server = {}`.
 

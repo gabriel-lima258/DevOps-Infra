@@ -43,6 +43,7 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 31 | [31-comandos.md](31-comandos.md) | Cheat sheet de comandos |
 | 32 | [32-eks-node-group.md](32-eks-node-group.md) | EKS node group: role dos nodes, SPOT, Bottlerocket, labels x tags, testar com `k8s/whoami.yaml`, custos |
 | 33 | [33-eks-addons.md](33-eks-addons.md) | EKS add-ons: `vpc-cni`, `kube-proxy`, `coredns`, self-managed x gerenciado, versões, ordem de criação, o apply parcial do dev e como recuperar |
+| 34 | [34-eks-ebs-csi-driver.md](34-eks-ebs-csi-driver.md) | EBS CSI driver: PVC/PV/StorageClass, IRSA com OIDC (role por service account), policy V2, provider kubernetes, StorageClass gp3 default, testar com `k8s/pvc-demo.yaml`, EBS órfãos |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -58,9 +59,10 @@ devops/
 ├── data.tofu · local.tofu · variables.tofu · outputs.tofu
 ├── vpc.tofu · ec2.tofu · rds.tofu · elasticache.tofu · msk.tofu   # chamadas dos módulos
 ├── eks.tofu               # EKS: IAM role, SG, log group, cluster (direto na raiz, sem módulo)
-├── eks_addons.tofu        # EKS: add-ons gerenciados (vpc-cni, kube-proxy, coredns) via for_each
+├── eks_addons.tofu        # EKS: add-ons gerenciados (vpc-cni, kube-proxy, coredns) + EBS CSI driver com IRSA (OIDC + role)
+├── eks_storage_class.tofu # Kubernetes: StorageClass gp3 (default) e gp2 sem default (provider kubernetes)
 ├── eks_nodegroup.tofu     # EKS: role dos nodes + 3 policies + managed node group (SPOT, Bottlerocket)
-├── k8s/                   # manifestos Kubernetes (whoami.yaml de teste) + TUTORIAL.md do Kind
+├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml de teste) + TUTORIAL.md do Kind
 ├── example.tfvars         # modelo versionado dos valores
 ├── dev.tfvars · prod.tfvars   # valores de cada ambiente (fora do git)
 ├── modules/
@@ -73,7 +75,7 @@ devops/
 ```
 
 - **OpenTofu:** 1.13.1
-- **Providers:** `hashicorp/aws` 6.69.1 (`~> 6.0`), `hashicorp/http` (`~> 3.0`), `hashicorp/tls` (`~> 4.0`), `hashicorp/local` (`~> 2.0`), `hashicorp/random` (`~> 3.7`). Um `.terraform.lock.hcl` na raiz
+- **Providers:** `hashicorp/aws` 6.75.0 (`~> 6.0`), `hashicorp/kubernetes` 3.6.0 (`~> 3.5`), `hashicorp/http` (`~> 3.0`), `hashicorp/tls` (`~> 4.0`), `hashicorp/local` (`~> 2.0`), `hashicorp/random` (`~> 3.7`). Um `.terraform.lock.hcl` na raiz
 - **Região:** `us-east-1`
 - **Ambiente = arquivo de valores:** o mesmo código serve dev e prod; o `-var-file` escolhe os valores **e** o state ([doc 29](29-ambientes-com-tfvars.md)).
 
@@ -82,7 +84,7 @@ devops/
 | development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` | 💤 destruído em 2026-12-02 (state vazio, custo zero), depois do teste do EKS |
 | production | `prod.tfvars` | `algadelivery/production/remote.tfstate` | `172.26.0.0/16` | ⏸️ nunca aplicado (`tofu init -reconfigure -var-file=prod.tfvars`) |
 
-- **Em cada ambiente:** `module.vpc` (VPC, 3 públicas + 9 privadas em grupos management/cluster/database, IGW, NAT regional 💲, route tables) e `module.bastion` (EC2 Ubuntu `t3.micro`, Elastic IP, SG via `dynamic`, key pair + `.pem`). `module.database` (RDS PostgreSQL 18 `db.t4g.micro` nas subnets database, senha no Secrets Manager; backup 10 dias + janela de manutenção). `module.elasticache` (Valkey Serverless 8 nas subnets management, SG 6379; ⚠️ `prevent_destroy = true` e mínimos cobrados ~US$ 67/mês). `module.msk` (Kafka Serverless nas subnets management, auth IAM na 9098; 💲💲 ~US$ 547/mês e `prevent_destroy = true`). **EKS** (`eks.tofu`: control plane Kubernetes 1.37 nas subnets cluster; 💲 US$ 0,10/h) + **node group** (`eks_nodegroup.tofu`: 1–2 `t3.medium` SPOT Bottlerocket nas subnets cluster) + **add-ons** (`eks_addons.tofu`: `vpc-cni`, `kube-proxy`, `coredns`). VPC com DNS hostnames ligado. `module.rancher` está comentado.
+- **Em cada ambiente:** `module.vpc` (VPC, 3 públicas + 9 privadas em grupos management/cluster/database, IGW, NAT regional 💲, route tables) e `module.bastion` (EC2 Ubuntu `t3.micro`, Elastic IP, SG via `dynamic`, key pair + `.pem`). `module.database` (RDS PostgreSQL 18 `db.t4g.micro` nas subnets database, senha no Secrets Manager; backup 10 dias + janela de manutenção). `module.elasticache` (Valkey Serverless 8 nas subnets management, SG 6379; ⚠️ `prevent_destroy = true` e mínimos cobrados ~US$ 67/mês). `module.msk` (Kafka Serverless nas subnets management, auth IAM na 9098; 💲💲 ~US$ 547/mês e `prevent_destroy = true`). **EKS** (`eks.tofu`: control plane Kubernetes 1.37 nas subnets cluster; 💲 US$ 0,10/h) + **node group** (`eks_nodegroup.tofu`: 1–2 `t3.medium` SPOT Bottlerocket nas subnets cluster) + **add-ons** (`eks_addons.tofu`: `vpc-cni`, `kube-proxy`, `coredns`, `aws-ebs-csi-driver` com IRSA) + **StorageClass gp3** (`eks_storage_class.tofu`, provider kubernetes). VPC com DNS hostnames ligado. `module.rancher` está comentado.
 - Pendências e riscos: [ARQUITETURA.md](ARQUITETURA.md#pendências).
 
 ## Rodando rápido

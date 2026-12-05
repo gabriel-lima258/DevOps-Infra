@@ -465,3 +465,21 @@ variable "eks_addons" {
     coredns    = {}
   }
 }
+
+variable "eks_addon_csi_driver" {
+  description = "Configuration for the EKS add-on for the AWS EBS CSI driver"
+  type = object({
+    version        = string
+    name           = string
+    serviceaccount = string
+    namespace      = string
+    iam_policy_arn = string
+  })
+  default = {
+    version        = "v1.67.2-eksbuild.1"
+    name           = "aws-ebs-csi-driver"
+    serviceaccount = "ebs-csi-controller-sa"
+    namespace      = "kube-system"
+    iam_policy_arn = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
+  }
+}

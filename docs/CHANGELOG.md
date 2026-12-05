@@ -2,6 +2,18 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-05 (EBS CSI driver + StorageClass gp3)
+
+**Código**
+- `eks_addons.tofu`: `aws_eks_addon.csi_driver` (`aws-ebs-csi-driver` `v1.67.2-eksbuild.1`, `service_account_role_arn`), `data "tls_certificate" "oidc"`, `aws_iam_openid_connect_provider.eks`, `aws_iam_role.eks_addon_csi_driver` (trust `AssumeRoleWithWebIdentity`, `sub = system:serviceaccount:kube-system:ebs-csi-controller-sa`, `aud = sts.amazonaws.com`) e attachment da `AmazonEBSCSIDriverPolicyV2`.
+- `providers.tofu`: `hashicorp/kubernetes ~> 3.5` + `provider "kubernetes"` (endpoint, CA, token); `data.tofu`: `aws_eks_cluster_auth`; `local.tofu`: `oidc_issuer_url`; `variables.tofu`: `eks_addon_csi_driver` (object).
+- Novo `eks_storage_class.tofu`: `kubernetes_storage_class_v1.gp3` (default, `ebs.csi.aws.com`, `WaitForFirstConsumer`, `Delete`, expansível, gp3 criptografado) e `kubernetes_annotations.gp2_not_default`. Novo `k8s/pvc-demo.yaml` (PVC 1Gi + pod busybox).
+- `validate` ✅; `fmt` ❌ em 3 arquivos; plan com `-target` = **47 to add**, mas **sem** o policy attachment (nada depende dele). Não aplicado. Versão padrão do add-on no 1.37: `v1.69.0-eksbuild.1`.
+
+**Docs**
+- Novo `34-eks-ebs-csi-driver.md`: PVC/PV/StorageClass/CSI em cadeia, IRSA passo a passo (OIDC, `sub`/`aud`, `AssumeRoleWithWebIdentity`) x role do node x Pod Identity, policy V2 x clássica, provider kubernetes, StorageClass (AZ e `WaitForFirstConsumer`, `Delete` x `Retain`, gp3 x gp2), plan real, testes com `kubectl`, custos, 8 pontos de atenção (attachment e `-target`, gp2 inexistente, EBS órfãos no destroy).
+- `31` (seção CSI), `33` (CSI ✅ nos próximos add-ons), `ARQUITETURA` (EBS no diagrama, 62 recursos, pendências, histórico), README (tabela, árvore, providers), `10`.
+
 ## 2026-12-05 (EKS add-ons)
 
 **Código**
@@ -12,9 +24,10 @@ Registro do que mudou no código e quais docs foram atualizados. Mais recente no
 - `example.tfvars`: cabeçalho novo; ⚠️ + `eks_endpoint_public_access`, `eks_enabled_cluster_log_types`, `eks_log_retention_in_days` (não declaradas → warning) e `cluster_log_types` sem `audit`.
 - `validate` ✅, `fmt` ✅, plan com state vazio = **42 to add**.
 - dev: apply parcial sem `-target=module.vpc` (13:08–13:17 UTC): cluster, `vpc-cni`, `kube-proxy` `ACTIVE`; `coredns` `DEGRADED` (sem nodes) e node group `CREATING` (sem NAT), os dois **fora do state**.
+- dev: `destroy` falhou com `DependencyViolation` (10 recursos da VPC fora do state: NAT, IGW, 3 subnets públicas, 2 route tables, 3 associações) e depois com `Inconsistent dependency lock file` (provider `kubernetes` novo). `tofu init -upgrade` (kubernetes 3.6.0, aws 6.75.0). `tofu import` da CLI falhou (`provider "kubernetes"` sem cluster) → blocos `import` temporários + `plan -target` (10 to import) → `destroy` = **11 destroyed**. State vazio e nada do projeto na AWS.
 
 **Docs**
-- Novo `33-eks-addons.md`: os 3 add-ons (o que fazem, DaemonSet x Deployment), self-managed x gerenciado, variável `map(object)` + `optional`, `for_each`, versões (padrão x mais nova no k8s 1.37), ordem certa de criação, o apply parcial e como recuperar (`-target=module.vpc` + `tofu import`), `moved` para o rename, testes com `kubectl`, 6 pontos de atenção.
+- Novo `33-eks-addons.md`: os 3 add-ons (o que fazem, DaemonSet x Deployment), self-managed x gerenciado, variável `map(object)` + `optional`, `for_each`, versões (padrão x mais nova no k8s 1.37), ordem certa de criação, o apply parcial e como recuperar (`-target=module.vpc` + `tofu import`), o desfecho (`DependencyViolation`, import com blocos + `-target`, destroy), `moved` para o rename, testes com `kubectl`, 7 pontos de atenção (inclui `provider "kubernetes"` no mesmo root).
 - `30` (endereço `.main`, `bootstrap_self_managed_addons`), `31` (seção add-ons, `-target`), `32` (role corrigida, `.main`, link 33), `ARQUITETURA` (add-ons no diagrama, 56 recursos, alerta do dev, pendência 4a, histórico), README, `10`.
 
 ## 2026-12-05 (EKS managed node group)
