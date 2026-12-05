@@ -37,7 +37,7 @@ São **5 recursos** (1 role + 3 attachments + 1 node group). Ordem de criação:
 
 ```
 aws_iam_role.node_group ──► attachments (×3) ──(depends_on)──┐
-aws_eks_cluster.cluster (doc 30) ──(name)────────────────────┼──► aws_eks_node_group.default
+aws_eks_cluster.main (doc 30) ──(name)───────────────────────┼──► aws_eks_node_group.default
 module.vpc (subnets cluster) ──(ids)─────────────────────────┘
 ```
 
@@ -45,7 +45,7 @@ module.vpc (subnets cluster) ──(ids)─────────────�
 
 ```hcl
 resource "aws_iam_role" "node_group" {
-  name = "eks-node-group-example"
+  name = "${var.environment}-${var.cluster_name}-ng-role"   # development-algadelivery-ng-role
 
   assume_role_policy = jsonencode({
     Statement = [{
@@ -76,7 +76,7 @@ resource "aws_iam_role_policy_attachment" "node_group_role_attachment" {
 
 ```hcl
 resource "aws_eks_node_group" "default" {
-  cluster_name    = aws_eks_cluster.cluster.name
+  cluster_name    = aws_eks_cluster.main.name
   node_group_name = var.eks_node_group_name              # algadelivery-ng-default
   node_role_arn   = aws_iam_role.node_group.arn
   subnet_ids      = module.vpc.subnet_pvt_ids["cluster"]
@@ -108,7 +108,7 @@ resource "aws_eks_node_group" "default" {
 
 | Argumento | O que faz | Detalhe |
 |-----------|-----------|---------|
-| `cluster_name` | Em qual cluster os nodes entram | Referência ao `aws_eks_cluster.cluster`: o node group só é criado depois do cluster `ACTIVE` |
+| `cluster_name` | Em qual cluster os nodes entram | Referência ao `aws_eks_cluster.main`: o node group só é criado depois do cluster `ACTIVE` |
 | `subnet_ids` | Onde as EC2 nascem | As 3 subnets **cluster** (privadas, a/b/c). Para baixar imagens elas saem pelo **NAT** (doc 15): sem NAT, os nodes ficam `NotReady`/`ImagePullBackOff` |
 | `capacity_type` | `ON_DEMAND` ou `SPOT` | **SPOT** = capacidade ociosa da AWS com ~60–70% de desconto, mas a AWS pode tomar a máquina com 2 min de aviso. Ótimo para estudo e dev |
 | `instance_types` | Tipos de EC2 aceitos | `t3.medium` (2 vCPU, 4 GiB). Lista: com SPOT, quanto mais tipos, menor a chance de faltar capacidade (ver [ponto 5](#5-spot-com-um-tipo-só)) |
@@ -150,7 +150,7 @@ tofu plan -var-file=dev.tfvars -target=module.vpc -target=aws_eks_node_group.def
   # aws_iam_role_policy_attachment.node_group_role_attachment["arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"] will be created
   # aws_iam_role_policy_attachment.node_group_role_attachment["arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"] will be created
   # aws_iam_role_policy_attachment.node_group_role_attachment["arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"] will be created
-  # aws_eks_cluster.cluster will be created
+  # aws_eks_cluster.main will be created
   ...
 Plan: 39 to add, 0 to change, 0 to destroy.
 ```
@@ -186,6 +186,8 @@ aws eks describe-nodegroup --cluster-name development-algadelivery-cluster \
   --query 'nodegroup.{status:status,capacity:capacityType,ami:amiType,scaling:scalingConfig,release:releaseVersion}'
 ```
 
+> Sem os **add-ons** (`vpc-cni`, `kube-proxy`, `coredns`) os nodes não ficam `Ready` e o DNS não funciona: ver [doc 33](33-eks-addons.md).
+
 > `k8s/TUTORIAL.md` é o tutorial do **Kind** (cluster local no Docker, aulas 5.04–5.09). Não vale para o EKS: lá os nodes se chamam `algadelivery-worker`; aqui são `ip-172-25-x-x.ec2.internal`. Ele cita um `kind-config.yaml` que **não está** no repositório.
 
 ## Custos
@@ -216,14 +218,9 @@ mês inteiro com 1 node SPOT:                  ~US$ 73 + ~11 + ~3 + NAT ~33 ≈ 
 
 ## ⚠️ Pontos de atenção
 
-### 1. Nome da role fixo
+### 1. ✅ ~~Nome da role fixo~~
 
-`name = "eks-node-group-example"` é igual em dev e prod. Nomes de IAM role são **únicos na conta**: o segundo ambiente falha com `EntityAlreadyExists`. Sugestão, no padrão do doc 30:
-
-```hcl
-name = "${local.eks_cluster_name}-node-role"   # development-algadelivery-cluster-node-role
-tags = local.common_tags
-```
+Era `eks-node-group-example`, igual em dev e prod (nomes de IAM role são **únicos na conta**: o segundo ambiente falharia com `EntityAlreadyExists`). Corrigido em 2026-12-05 para `${var.environment}-${var.cluster_name}-ng-role`. Ainda falta `tags = local.common_tags` na role.
 
 ### 2. Nome do node group sem ambiente
 

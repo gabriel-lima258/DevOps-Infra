@@ -1,7 +1,9 @@
-resource "aws_eks_cluster" "cluster" {
+resource "aws_eks_cluster" "main" {
   name     = local.eks_cluster_name
   version  = var.cluster_version
   role_arn = aws_iam_role.cluster.arn
+
+  bootstrap_self_managed_addons = var.cluster_bootstrap_self_managed_addons
 
   access_config {
     authentication_mode                         = var.cluster_authentication_mode

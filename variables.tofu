@@ -377,6 +377,12 @@ variable "cluster_log_retention_in_days" {
 
 # EKS node group
 
+variable "cluster_bootstrap_self_managed_addons" {
+  description = "Whether to bootstrap self-managed add-ons for the EKS cluster"
+  type        = bool
+  default     = false
+}
+
 variable "eks_node_group_name" {
   description = "The name of the EKS node group"
   type        = string
@@ -444,4 +450,18 @@ variable "eks_node_role_policy_arns" {
     "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
     "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
   ]
+}
+
+variable "eks_addons" {
+  description = "A map of EKS add-ons to be created"
+  type = map(object({
+    version = optional(string)
+  }))
+  default = {
+    vpc-cni = {
+      version = "v1.22.4-eksbuild.10"
+    }
+    kube-proxy = {}
+    coredns    = {}
+  }
 }

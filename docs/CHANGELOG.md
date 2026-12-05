@@ -2,6 +2,21 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-05 (EKS add-ons)
+
+**Código**
+- Novo `eks_addons.tofu`: `aws_eks_addon.main` com `for_each = var.eks_addons` (`addon_name = each.key`, `addon_version = each.value.version`, tags).
+- `variables.tofu`: `eks_addons` (`map(object({ version = optional(string) }))`, default `vpc-cni = v1.22.4-eksbuild.10`, `kube-proxy = {}`, `coredns = {}`) e `cluster_bootstrap_self_managed_addons` (`false`).
+- `eks.tofu`: `bootstrap_self_managed_addons`; recurso renomeado `aws_eks_cluster.cluster` → **`aws_eks_cluster.main`** (refs em `eks_nodegroup.tofu`, `eks_addons.tofu`, `outputs.tofu`). Corrigido o `validate` (`Reference to undeclared resource` enquanto os nomes estavam misturados).
+- `eks_nodegroup.tofu`: role `${environment}-${cluster_name}-ng-role` (resolve o nome fixo); `depends_on` + cluster.
+- `example.tfvars`: cabeçalho novo; ⚠️ + `eks_endpoint_public_access`, `eks_enabled_cluster_log_types`, `eks_log_retention_in_days` (não declaradas → warning) e `cluster_log_types` sem `audit`.
+- `validate` ✅, `fmt` ✅, plan com state vazio = **42 to add**.
+- dev: apply parcial sem `-target=module.vpc` (13:08–13:17 UTC): cluster, `vpc-cni`, `kube-proxy` `ACTIVE`; `coredns` `DEGRADED` (sem nodes) e node group `CREATING` (sem NAT), os dois **fora do state**.
+
+**Docs**
+- Novo `33-eks-addons.md`: os 3 add-ons (o que fazem, DaemonSet x Deployment), self-managed x gerenciado, variável `map(object)` + `optional`, `for_each`, versões (padrão x mais nova no k8s 1.37), ordem certa de criação, o apply parcial e como recuperar (`-target=module.vpc` + `tofu import`), `moved` para o rename, testes com `kubectl`, 6 pontos de atenção.
+- `30` (endereço `.main`, `bootstrap_self_managed_addons`), `31` (seção add-ons, `-target`), `32` (role corrigida, `.main`, link 33), `ARQUITETURA` (add-ons no diagrama, 56 recursos, alerta do dev, pendência 4a, histórico), README, `10`.
+
 ## 2026-12-05 (EKS managed node group)
 
 **Código**

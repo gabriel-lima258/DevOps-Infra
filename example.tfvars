@@ -1,10 +1,12 @@
-# MODELO versionado dos valores de um ambiente.
-# Copie e ajuste (a cópia fica fora do Git):
-#   cp example.tfvars dev.tfvars    (ou prod.tfvars: troque environment e use 172.26.x)
-#   tofu init -reconfigure -var-file=dev.tfvars
-#   tofu plan  -var-file=dev.tfvars
+# Exemplo de valores do ambiente. Copie e ajuste antes de usar:
+#   cp example.tfvars dev.tfvars     (ou prod.tfvars)
+# dev.tfvars e prod.tfvars ficam fora do Git (.gitignore).
 #
-# Segredo nunca vai aqui: use TF_VAR_* no terminal.
+# Valores do ambiente de desenvolvimento. Uso:
+#   tofu init -reconfigure -var-file=dev.tfvars
+#   tofu plan -var-file=dev.tfvars
+#
+# Sem segredos: pode ir para o Git. Segredo vai em TF_VAR_*, nunca aqui.
 
 environment = "development"
 
@@ -59,12 +61,29 @@ elasticache_snapshot_retention_limit = 0
 
 elasticache_daily_snapshot_time = null
 
+eks_endpoint_public_access = true
+
+eks_enabled_cluster_log_types = ["api", "audit", "authenticator"]
+
+eks_log_retention_in_days = 7
+
+cluster_name = "algadelivery"
+
+cluster_version = "1.37"
+
+cluster_authentication_mode = "API_AND_CONFIG_MAP"
+
+cluster_bootstrap_cluster_creator_admin_permissions = true
+
 cluster_endpoint_access = {
   public  = true
   private = true
 }
 
-cluster_log_types = ["api", "audit", "authenticator"]
+cluster_upgrade_policy_support_type = "STANDARD"
+
+
+cluster_log_types = ["api", "authenticator"]
 
 cluster_log_retention_in_days = 7
 

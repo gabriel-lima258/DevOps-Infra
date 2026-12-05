@@ -1,5 +1,5 @@
 resource "aws_iam_role" "node_group" {
-  name = "eks-node-group-example"
+  name = "${var.environment}-${var.cluster_name}-ng-role"
 
   assume_role_policy = jsonencode({
     Statement = [{
@@ -20,7 +20,7 @@ resource "aws_iam_role_policy_attachment" "node_group_role_attachment" {
 }
 
 resource "aws_eks_node_group" "default" {
-  cluster_name    = aws_eks_cluster.cluster.name
+  cluster_name    = aws_eks_cluster.main.name
   node_group_name = var.eks_node_group_name
   node_role_arn   = aws_iam_role.node_group.arn
   subnet_ids      = module.vpc.subnet_pvt_ids["cluster"]
@@ -51,5 +51,6 @@ resource "aws_eks_node_group" "default" {
   # Otherwise, EKS will not be able to properly delete EC2 Instances and Elastic Network Interfaces.
   depends_on = [
     aws_iam_role_policy_attachment.node_group_role_attachment,
+    aws_eks_cluster.main,
   ]
 }

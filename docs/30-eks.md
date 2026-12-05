@@ -20,7 +20,7 @@ Um cluster Kubernetes tem duas partes:
 
 | Parte | O que é | Quem cuida no EKS | Neste projeto |
 |-------|---------|-------------------|---------------|
-| **Control plane** | O "cérebro": a API (`kubectl` fala com ela), o banco de estado (etcd), o agendador | **AWS** (em contas da própria AWS, com alta disponibilidade em 3 AZs) | ✅ `aws_eks_cluster.cluster` |
+| **Control plane** | O "cérebro": a API (`kubectl` fala com ela), o banco de estado (etcd), o agendador | **AWS** (em contas da própria AWS, com alta disponibilidade em 3 AZs) | ✅ `aws_eks_cluster.main` |
 | **Nodes** (data plane) | As máquinas onde os containers (pods) rodam | **Você**: managed node group, Fargate ou Auto Mode | ✅ `aws_eks_node_group.default` ([doc 32](32-eks-node-group.md)) |
 
 ```
@@ -41,13 +41,15 @@ O control plane mora numa conta da AWS, mas coloca **placas de rede (ENIs)** nas
 
 Diferente de RDS, Valkey e MSK, o EKS **não é um módulo**: está direto na raiz, em `eks.tofu`.
 
+> Em 2026-12-05 o recurso foi renomeado de `aws_eks_cluster.cluster` para **`aws_eks_cluster.main`** (ver [doc 33](33-eks-addons.md#a-troca-de-nome-aws_eks_clustercluster--aws_eks_clustermain)). As saídas de plan/apply de 2026-12-02 abaixo mostram o nome antigo.
+
 ```
 eks.tofu
 ├── aws_iam_role.cluster                    ← a "identidade" que o EKS assume
 ├── aws_iam_role_policy_attachment.cluster  ← AmazonEKSClusterPolicy na role
 ├── aws_security_group.cluster              ← firewall extra das ENIs do control plane
 ├── aws_cloudwatch_log_group.cluster        ← onde os logs do control plane caem (7 dias)
-└── aws_eks_cluster.cluster                 ← o cluster
+└── aws_eks_cluster.main                 ← o cluster
 
 variables.tofu  ← + 8 variáveis cluster_* (nome, versão, auth, endpoint, upgrade, logs)
 local.tofu      ← + eks_api_port = 443, eks_cluster_name = "<env>-algadelivery-cluster"
@@ -130,7 +132,7 @@ O EKS **também cria sozinho** um SG chamado *cluster security group* (`eks-clus
 ## Passo 3: o cluster
 
 ```hcl
-resource "aws_eks_cluster" "cluster" {
+resource "aws_eks_cluster" "main" {
   name     = local.eks_cluster_name                   # development-algadelivery-cluster
   version  = var.cluster_version                      # "1.37"
   role_arn = aws_iam_role.cluster.arn
@@ -154,6 +156,8 @@ resource "aws_eks_cluster" "cluster" {
 
   enabled_cluster_log_types = var.cluster_log_types                 # api, audit, authenticator
 
+  bootstrap_self_managed_addons = var.cluster_bootstrap_self_managed_addons   # false (doc 33)
+
   depends_on = [
     aws_iam_role_policy_attachment.cluster,
     aws_cloudwatch_log_group.cluster
@@ -171,6 +175,7 @@ resource "aws_eks_cluster" "cluster" {
 | `endpoint_private_access` | API acessível **de dentro** da VPC | Os nodes falam com a API sem sair para a internet |
 | `endpoint_public_access` + `public_access_cidrs` | API acessível **da internet** | Necessário para o `kubectl` da sua máquina. `0.0.0.0/0` ver [ponto 3](#3-api-pública-para-0000) |
 | `upgrade_policy.support_type` | O que acontece quando a versão sai do suporte padrão | `STANDARD`: a AWS **atualiza** o cluster sozinha. `EXTENDED`: mantém a versão velha cobrando **6×** mais (US$ 0,60/h) |
+| `bootstrap_self_managed_addons` | Se o EKS instala sozinho `vpc-cni`, `kube-proxy` e `coredns` como YAML solto | `false`: o cluster nasce sem eles e o OpenTofu instala como **add-ons gerenciados** ([doc 33](33-eks-addons.md)). Só vale na criação: mudar depois **recria** o cluster |
 | `enabled_cluster_log_types` | Quais logs do control plane vão para o CloudWatch | `api`, `audit`, `authenticator` (também existem `controllerManager` e `scheduler`) |
 | `depends_on` | Ordem que as referências não mostram | A policy precisa estar anexada **antes** de criar e só pode sair **depois** de apagar o cluster (senão o EKS não limpa as próprias ENIs/SGs). O log group precisa existir antes (passo 4) |
 
@@ -226,7 +231,7 @@ Outputs: `eks_cluster_name`, `eks_cluster_arn`, `eks_cluster_endpoint`, `eks_clu
 Só a rede e o cluster, com `-target` (sem bastion, RDS, Valkey e MSK):
 
 ```bash
-tofu plan -var-file=dev.tfvars -target=module.vpc -target=aws_eks_cluster.cluster -out=eks.tfplan
+tofu plan -var-file=dev.tfvars -target=module.vpc -target=aws_eks_cluster.main -out=eks.tfplan
 tofu apply eks.tfplan
 ```
 
@@ -347,12 +352,12 @@ O admin do cluster é o usuário IAM do `.env`. Outra pessoa (ou um CI) não ace
 
 ```hcl
 resource "aws_eks_access_entry" "colega" {
-  cluster_name  = aws_eks_cluster.cluster.name
+  cluster_name  = aws_eks_cluster.main.name
   principal_arn = "arn:aws:iam::<conta>:user/colega"
 }
 
 resource "aws_eks_access_policy_association" "colega" {
-  cluster_name  = aws_eks_cluster.cluster.name
+  cluster_name  = aws_eks_cluster.main.name
   principal_arn = aws_eks_access_entry.colega.principal_arn
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
   access_scope { type = "cluster" }

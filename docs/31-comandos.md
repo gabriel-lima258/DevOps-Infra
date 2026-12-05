@@ -194,7 +194,7 @@ aws kafka get-bootstrap-brokers --cluster-arn "$(tofu output -raw msk_arn)"   # 
 
 ```bash
 # subir só a rede + o cluster (sem RDS, Valkey, MSK, bastion)
-tofu plan  -var-file=dev.tfvars -target=module.vpc -target=aws_eks_cluster.cluster -out=eks.tfplan
+tofu plan  -var-file=dev.tfvars -target=module.vpc -target=aws_eks_cluster.main -out=eks.tfplan
 tofu apply eks.tfplan                                                  # ~10 min
 
 # kubeconfig + testes
@@ -222,7 +222,7 @@ kubectl config delete-context arn:aws:eks:us-east-1:<conta>:cluster/development-
 
 ```bash
 # rede + cluster + node group (o node group puxa o cluster pela dependência)
-tofu plan  -var-file=dev.tfvars -target=module.vpc -target=aws_eks_node_group.default -out=eks.tfplan
+tofu plan  -var-file=dev.tfvars -target=module.vpc -target=aws_eks_node_group.default -target=aws_eks_addon.main -out=eks.tfplan
 tofu apply eks.tfplan                                                  # ~15 min (cluster + nodes)
 
 aws eks update-kubeconfig --region us-east-1 --name development-algadelivery-cluster
@@ -241,6 +241,29 @@ aws eks describe-nodegroup --cluster-name development-algadelivery-cluster \
   --query 'nodegroup.{status:status,capacity:capacityType,ami:amiType,scaling:scalingConfig}'
 
 tofu destroy -var-file=dev.tfvars
+```
+
+## EKS add-ons (doc 33)
+
+```bash
+# versões compatíveis (e qual é a padrão) para o k8s do cluster
+aws eks describe-addon-versions --kubernetes-version 1.37 --addon-name vpc-cni \
+  --query 'addons[].addonVersions[].[addonVersion, compatibilities[0].defaultVersion]' --output table
+aws eks describe-addon-versions --query 'addons[].addonName'        # nomes válidos
+
+# status e saúde
+aws eks list-addons --cluster-name development-algadelivery-cluster
+aws eks describe-addon --cluster-name development-algadelivery-cluster --addon-name coredns \
+  --query 'addon.{status:status,version:addonVersion,issues:health.issues}'
+
+# no cluster
+kubectl get daemonset -n kube-system            # aws-node (vpc-cni) e kube-proxy
+kubectl get deployment coredns -n kube-system   # READY 2/2
+kubectl run dns-test --rm -it --image=busybox:1.36 --restart=Never -- nslookup whoami
+
+# existe na AWS mas não no state (apply interrompido)
+tofu import -var-file=dev.tfvars 'aws_eks_addon.main["coredns"]' development-algadelivery-cluster:coredns
+tofu import -var-file=dev.tfvars aws_eks_node_group.default development-algadelivery-cluster:algadelivery-ng-default
 ```
 
 ## Outputs
