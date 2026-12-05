@@ -17,6 +17,7 @@ devops/
 ├── elasticache.tofu        # CHAMA modules/elasticache (module "elasticache")
 ├── msk.tofu                # CHAMA modules/msk (module "msk")
 ├── eks.tofu                # recursos diretos: IAM role, SG, log group e cluster EKS (doc 30)
+├── eks_nodegroup.tofu      # recursos diretos: role dos nodes, policies e node group (doc 32)
 ├── local.tofu              # context_name, my_public_ip, common_tags, configs de SG, nome do cluster
 ├── variables.tofu          # DECLARAÇÕES + defaults (os de development)
 ├── outputs.tofu            # repassa outputs dos módulos + EKS
@@ -42,6 +43,7 @@ devops/
 | `variables.tofu` | Entradas (ver [06-variaveis.md](06-variaveis.md)) |
 | `outputs.tofu` | Saídas (ver [07-outputs.md](07-outputs.md)) |
 | `eks.tofu` | O cluster EKS e suas peças, **sem módulo** (ver [30-eks.md](30-eks.md)) |
+| `eks_nodegroup.tofu` | Os nodes do EKS: role, policies e managed node group (ver [32-eks-node-group.md](32-eks-node-group.md)) |
 | `*.tfvars` | Os **valores** de cada ambiente (ver [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md)) |
 
 ## Como o OpenTofu enxerga isso

@@ -1,15 +1,15 @@
 # Arquitetura atual
 
-> Diagrama vivo: atualizado a cada mudança no código. **Última atualização: 2026-12-02**, com o **EKS** (control plane Kubernetes nas subnets cluster) e o código de volta à **raiz** com `dev.tfvars`/`prod.tfvars`.
+> Diagrama vivo: atualizado a cada mudança no código. **Última atualização: 2026-12-05**, com o **node group do EKS** (`eks_nodegroup.tofu`: nodes SPOT Bottlerocket nas subnets cluster). Antes: EKS control plane e o código de volta à **raiz** com `dev.tfvars`/`prod.tfvars`.
 > O diagrama mostra o ambiente **dev** (`-var-file=dev.tfvars`). O prod é idêntico, com a VPC `172.26.0.0/16` (ver [Ambientes](#ambientes)).
 > State do dev: `s3://algadelivery-tfstate-devops/algadelivery/development/remote.tfstate` · Região: `us-east-1`
-> **Situação:** o dev foi **destruído** (state vazio; na AWS não há VPC, NAT nem EKS do projeto → custo zero). Antes, VPC + EKS foram aplicados com `-target` (24 recursos, cluster em 11m37s), testados com `kubectl` e destruídos (36 recursos, já com as sobras antigas do state). O código descreve **48 recursos** (29 `module.vpc` + 6 `module.bastion` + 4 `module.database` + 2 `module.elasticache` + 2 `module.msk` + 5 EKS). Prod: nunca aplicado.
+> **Situação:** o dev foi **destruído** (state vazio; na AWS não há VPC, NAT nem EKS do projeto → custo zero). Antes, VPC + EKS foram aplicados com `-target` (24 recursos, cluster em 11m37s), testados com `kubectl` e destruídos (36 recursos, já com as sobras antigas do state). O código descreve **53 recursos** (29 `module.vpc` + 6 `module.bastion` + 4 `module.database` + 2 `module.elasticache` + 2 `module.msk` + 5 EKS + 5 node group). O node group só passou pelo `plan` (39 to add com `-target`), ainda não foi aplicado. Prod: nunca aplicado.
 
 ## Ambientes
 
 | Ambiente | Valores | State (S3) | VPC | Status |
 |----------|---------|------------|-----|--------|
-| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` · `development-algadelivery-vpc` | 💤 destruído em 2026-12-02 (state vazio, custo zero), depois do teste do EKS · código: 48 recursos |
+| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` · `development-algadelivery-vpc` | 💤 destruído em 2026-12-02 (state vazio, custo zero), depois do teste do EKS · código: 53 recursos |
 | production | `prod.tfvars` | `algadelivery/production/remote.tfstate` | `172.26.0.0/16` · `production-algadelivery-vpc` | ⏸️ nunca aplicado (`tofu init -reconfigure -var-file=prod.tfvars`) |
 
 Um só código na raiz (`*.tofu`) + os módulos (`modules/vpc`, `ec2`, `rds`, `elasticache`, `msk`). O `-var-file` escolhe os valores **e** o state. Os CIDRs não se sobrepõem. Detalhes em [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md) (a fase `envs/` está no [24](24-multiplos-ambientes.md)).
@@ -50,7 +50,8 @@ flowchart TB
             pubC["pub-public-c<br/>172.25.3.0/24"]
             mgmtC["pvt-management-c<br/>172.25.6.0/24"]
             clC["pvt-cluster-c<br/>172.25.9.0/24"]
-            eks[["EKS control plane (eks.tofu)<br/>development-algadelivery-cluster · k8s 1.37<br/>ENIs nas 3 subnets cluster · API 443<br/>sem nodes · 💲 US$ 0,10/h"]]
+            eks[["EKS control plane (eks.tofu)<br/>development-algadelivery-cluster · k8s 1.37<br/>ENIs nas 3 subnets cluster · API 443<br/>💲 US$ 0,10/h"]]
+            ng["EKS node group (eks_nodegroup.tofu)<br/>algadelivery-ng-default · 1–2 × t3.medium SPOT<br/>Bottlerocket · 40 GiB · nas 3 subnets cluster"]
             dbC["pvt-database-c<br/>172.25.12.0/24"]
         end
     end
@@ -92,6 +93,10 @@ flowchart TB
     eks --- clB
     eks --- clC
     internet -.->|"kubectl · API pública 443"| eks
+    ng --- clA
+    ng --- clB
+    ng --- clC
+    ng <-->|"kubelet ↔ API (endpoint privado)"| eks
     eip --- ec2B
     sgB -.- ec2B
 
@@ -119,7 +124,7 @@ flowchart TB
     class rds rdsc
     class valkey cachec
     class msk mskc
-    class eks eksc
+    class eks,ng eksc
     style mod fill:transparent,stroke:#64748b,stroke-dasharray:6 4
 ```
 
@@ -161,7 +166,9 @@ flowchart TB
 │  module.msk: MSK Serverless (Kafka) nas subnets management (a,b,c),        │
 │                   SG msk-sg: in 9098 da VPC · auth IAM · 💲💲 US$ 0,75/h    │
 │  EKS (eks.tofu): control plane k8s 1.37, ENIs nas subnets cluster (a,b,c), │
-│                   SG eks-sg: in 443 da VPC · API pública · sem nodes · 💲   │
+│                   SG eks-sg: in 443 da VPC · API pública · 💲               │
+│  node group (eks_nodegroup.tofu): 1–2 t3.medium SPOT Bottlerocket nas     │
+│                   subnets cluster (a,b,c) · role com 3 policies de node    │
 │        você ──SSH──► Elastic IP ──► bastion                                 │
 │        você ──kubectl (443)──► API do EKS                                   │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -185,7 +192,8 @@ flowchart TB
 | **module.elasticache** (`modules/elasticache`) | `module.elasticache.aws_elasticache_serverless_cache.main` · `.aws_security_group.main` | Valkey Serverless `development-algadelivery-valkey` (major 8, 1–5 GB, 1000–5000 ECPU/s, snapshots desligados) nas 3 subnets management · SG `development-algadelivery-valkey-sg` 6379 · `prevent_destroy = true` · 💲 | 2 |
 | **module.msk** (`modules/msk`) | `module.msk.aws_msk_serverless_cluster.main` · `.aws_security_group.main` (+ `data.aws_msk_bootstrap_brokers.main`) | Kafka Serverless `development-algadelivery-msk` nas 3 subnets management · auth IAM · SG `development-algadelivery-msk-sg` 9098 · `prevent_destroy = true` · 💲💲 | 2 |
 | **EKS** (`eks.tofu`, sem módulo) | `aws_eks_cluster.cluster` · `aws_iam_role.cluster` · `aws_iam_role_policy_attachment.cluster` · `aws_security_group.cluster` · `aws_cloudwatch_log_group.cluster` | Cluster `development-algadelivery-cluster` (k8s 1.37, `API_AND_CONFIG_MAP`, endpoint público + privado, upgrade `STANDARD`) nas 3 subnets cluster · role `development-algadelivery-cluster-role` (`AmazonEKSClusterPolicy`) · SG 443 da VPC · logs `api`/`audit`/`authenticator` em `/aws/eks/development-algadelivery-cluster/cluster` (7 dias) · 💲 | 5 |
-| **Total (dev)** | | | **48** (no código) |
+| **EKS node group** (`eks_nodegroup.tofu`, sem módulo) | `aws_eks_node_group.default` · `aws_iam_role.node_group` · `aws_iam_role_policy_attachment.node_group_role_attachment["<arn>"]` (×3) | Node group `algadelivery-ng-default` (SPOT, `t3.medium`, `BOTTLEROCKET_x86_64`, 40 GiB, 1/1/2, `max_unavailable = 1`, labels `environment`/`team`) nas 3 subnets cluster · role `eks-node-group-example` (`AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly`) · 💲 | 5 |
+| **Total (dev)** | | | **53** (no código) |
 
 `module.rancher` está comentado em `ec2.tofu`.
 
@@ -215,7 +223,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Internet → subnet privada | não existe, **por design** | 🔒 bloqueado, como deve ser |
 | Entre subnets da VPC | rota `local` automática em todas as tabelas | ✅ (rota) · a porta depende do SG de destino |
 | Você → API do EKS | Seu IP → internet → endpoint público do EKS (`public_access_cidrs = 0.0.0.0/0`) + **credencial IAM** admin (quem criou o cluster) | ✅ `aws eks update-kubeconfig` + `kubectl` (doc 30) |
-| VPC → API do EKS | recurso da VPC → endpoint privado (ENIs nas subnets cluster, `eks-sg`: 443 de `172.25.0.0/16`) | ✅ (futuros nodes usam este caminho) |
+| VPC → API do EKS | recurso da VPC → endpoint privado (ENIs nas subnets cluster, `eks-sg`: 443 de `172.25.0.0/16`) | ✅ (os nodes do node group usam este caminho) |
 | Bastion/app → MSK | recurso da VPC → rota `local` → VPC endpoint do cluster (`msk-sg`: 9098 de `172.25.0.0/16`) + **credencial IAM** com `kafka-cluster:*` | ❌ hoje ninguém conecta: não há role/instance profile (doc 28) |
 | Bastion/app → Valkey | recurso da VPC → rota `local` → endpoint do cache (`valkey-sg`: 6379 de `172.25.0.0/16`) | ⏳ após o apply · sempre com TLS (`redis-cli --tls`, `rediss://`) · da sua máquina: túnel pelo bastion (doc 27) |
 | Bastion/app → RDS | recurso da VPC → rota `local` → RDS (`db-sg`: 5432 de `172.25.0.0/16`) | ⏳ após o apply · da sua máquina: túnel `ssh -L 5432:<endpoint>:5432` pelo bastion (doc 26) |
@@ -231,7 +239,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 2. ⚠️ **Esquecer o `-var-file`:** valem os defaults (development). O backend acusa a troca de ambiente, mas valores que só existem no `.tfvars` somem do plan ([doc 29](29-ambientes-com-tfvars.md#1-esquecer-o--var-file)).
 3. ✅ ~~Envs divergentes~~: código único na raiz; rancher comentado corrigido (`./modules/ec2`, `instance_type` e key pair no lugar certo).
 4. Commitar a reorganização (`envs/` apagado + `.tofu` na raiz + `example.tfvars` + docs 29–31).
-4a. 🟠 **EKS** ([doc 30](30-eks.md)): sem nodes (não roda pods); fora de módulo (quebra o padrão dos outros); API pública para `0.0.0.0/0`; admin = só quem rodou o apply; `bootstrap_cluster_creator_admin_permissions` recria o cluster se mudar.
+4a. 🟠 **EKS** ([doc 30](30-eks.md), [doc 32](32-eks-node-group.md)): ✅ ~~sem nodes~~ (node group adicionado); role dos nodes com nome fixo `eks-node-group-example` (colide entre dev e prod); label `environment = development` também no prod; descrição do `ami_type` cita AL2; SPOT com um tipo só; fora de módulo (quebra o padrão dos outros); API pública para `0.0.0.0/0`; admin = só quem rodou o apply; `bootstrap_cluster_creator_admin_permissions` recria o cluster se mudar.
 5. Módulo `ec2`: `associate_public_ip_address = true` fixo; `key_name` via variável + `depends_on`; inputs sem `description`. ✅ AMI nova não recria mais (`ignore_changes = [ami]`).
 5a. ✅ ~~`prevent_destroy` bloqueando o destroy~~: hoje está `false` no módulo (o dev foi destruído). Para proteger só o prod, use uma variável ([doc 25](25-lifecycle.md#prevent_destroy-por-ambiente-com-variável)).
 5c. ⚠️ **RDS backup/manutenção:** janelas em **UTC** (backup 02–03 UTC = 23–00h Brasília); os **defaults do módulo se sobrepõem** (backup 03–04 dentro de Mon 02–04); `db_backup_retention_period` como `string`; dev e prod com os mesmos valores; com `skip_final_snapshot = true` os backups somem no destroy ([doc 26](26-modulo-rds.md#passo-4b-backup-automático-e-janela-de-manutenção)).
@@ -240,13 +248,14 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 5b. ⚠️ **`create_before_destroy` no SG com `name` fixo** (agora nos 4 módulos com SG): uma substituição criaria dois SGs com o mesmo nome (`InvalidGroup.Duplicate`). Use `name_prefix` (doc 25). ✅ `tofu fmt -recursive` aplicado (raiz e módulos limpos).
 6. Chaves de subnets precisam ser únicas entre grupos (`validation`, doc 22). Grupo `database` fora dos outputs; as subnets database saem pelo NAT.
 7. Regras do SG: entrada 80/443 da VPC sem uso; saída 80 redundante (doc 20). O SSH usa o IP de quem roda o tofu (doc 18).
-8. 💲 Custos **por ambiente**: NAT (~US$ 0,045/h) + `t3.micro` + Elastic IP. + RDS `db.t4g.micro` (~US$ 0,016/h) + Secrets Manager + **Valkey Serverless** (~US$ 0,09/h com os mínimos atuais; ~US$ 6/mês sem mínimos) + **MSK Serverless** (US$ 0,75/h ≈ US$ 547/mês, o maior de todos) + **EKS** (US$ 0,10/h ≈ US$ 73/mês, sem contar nodes). Subir o prod dobra. `tofu destroy -var-file=<env>.tfvars` ao terminar (o do ec2 foi liberado, mas o `prevent_destroy` do ElastiCache e do MSK bloqueia de novo, ver 5d/5e).
+8. 💲 Custos **por ambiente**: NAT (~US$ 0,045/h) + `t3.micro` + Elastic IP. + RDS `db.t4g.micro` (~US$ 0,016/h) + Secrets Manager + **Valkey Serverless** (~US$ 0,09/h com os mínimos atuais; ~US$ 6/mês sem mínimos) + **MSK Serverless** (US$ 0,75/h ≈ US$ 547/mês, o maior de todos) + **EKS** (US$ 0,10/h ≈ US$ 73/mês) + **nodes** (`t3.medium` SPOT ~US$ 0,014/h cada + EBS 40 GiB). Subir o prod dobra. `tofu destroy -var-file=<env>.tfvars` ao terminar (o do ec2 foi liberado, mas o `prevent_destroy` do ElastiCache e do MSK bloqueia de novo, ver 5d/5e).
 
 ## Histórico da arquitetura
 
 | Data | Mudança |
 |------|---------|
 | 2026-12-02 | **Código de volta à raiz** com `dev.tfvars`/`prod.tfvars` (`envs/` removido, mesma key de state) · **EKS** (`eks.tofu`: cluster 1.37 nas subnets cluster, IAM role, SG 443, log group 7 dias) · aplicado com `-target` (VPC + EKS), testado e destruído |
+| 2026-12-05 | **EKS node group** (`eks_nodegroup.tofu`: role + 3 policies + `aws_eks_node_group` SPOT Bottlerocket nas subnets cluster) · `k8s/whoami.yaml` de teste · `plan` = 39 to add (não aplicado) |
 | 2026-10-19 | VPC `172.25.0.0/16` |
 | 2026-10-19 | 3 subnets públicas |
 | 2026-10-20 | Subnets via `for_each` · Internet Gateway |

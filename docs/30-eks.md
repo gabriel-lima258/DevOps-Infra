@@ -21,7 +21,7 @@ Um cluster Kubernetes tem duas partes:
 | Parte | O que é | Quem cuida no EKS | Neste projeto |
 |-------|---------|-------------------|---------------|
 | **Control plane** | O "cérebro": a API (`kubectl` fala com ela), o banco de estado (etcd), o agendador | **AWS** (em contas da própria AWS, com alta disponibilidade em 3 AZs) | ✅ `aws_eks_cluster.cluster` |
-| **Nodes** (data plane) | As máquinas onde os containers (pods) rodam | **Você**: managed node group, Fargate ou Auto Mode | ❌ ainda não (ver [ponto 1](#1-sem-nodes-o-cluster-não-roda-nada)) |
+| **Nodes** (data plane) | As máquinas onde os containers (pods) rodam | **Você**: managed node group, Fargate ou Auto Mode | ✅ `aws_eks_node_group.default` ([doc 32](32-eks-node-group.md)) |
 
 ```
           você (kubectl)
@@ -32,7 +32,7 @@ Um cluster Kubernetes tem duas partes:
 └──────────────────────┬───────────────────────────────┘
                        │ ENIs nas subnets "cluster" da SUA VPC
                        ▼
-     pvt-cluster-a   pvt-cluster-b   pvt-cluster-c     ← onde os nodes vão morar (futuro)
+     pvt-cluster-a   pvt-cluster-b   pvt-cluster-c     ← onde os nodes moram (doc 32)
 ```
 
 O control plane mora numa conta da AWS, mas coloca **placas de rede (ENIs)** nas subnets que você indica. É por elas que ele conversa com os nodes dentro da sua VPC.
@@ -321,46 +321,7 @@ cluster ligado o mês todo:                    ~US$ 73 + NAT ~US$ 33
 
 ### 1. Sem nodes, o cluster não roda nada
 
-Só existe o control plane. O próximo passo é um **managed node group** nas subnets `cluster`:
-
-```hcl
-# sugestão (não existe no código)
-resource "aws_iam_role" "nodes" {
-  name = "${local.eks_cluster_name}-nodes-role"
-  assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Action = "sts:AssumeRole", Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" } }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "nodes" {
-  for_each = toset([
-    "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
-    "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
-    "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
-  ])
-  policy_arn = each.value
-  role       = aws_iam_role.nodes.name
-}
-
-resource "aws_eks_node_group" "main" {
-  cluster_name    = aws_eks_cluster.cluster.name
-  node_group_name = "${local.eks_cluster_name}-nodes"
-  node_role_arn   = aws_iam_role.nodes.arn
-  subnet_ids      = module.vpc.subnet_pvt_ids["cluster"]
-  instance_types  = ["t3.medium"]
-
-  scaling_config {
-    desired_size = 2
-    min_size     = 1
-    max_size     = 3
-  }
-
-  depends_on = [aws_iam_role_policy_attachment.nodes]
-}
-```
-
-Os nodes precisam do NAT (subnets privadas) para baixar imagens de containers.
+✅ **Resolvido no [doc 32](32-eks-node-group.md):** `eks_nodegroup.tofu` cria a role dos nodes, as 3 policies e um managed node group (Bottlerocket, SPOT, `t3.medium`) nas subnets `cluster`. O "Como testar" acima continua valendo só para o cluster aplicado **sem** o node group.
 
 ### 2. EKS fora de um módulo
 

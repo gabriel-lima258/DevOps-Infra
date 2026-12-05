@@ -2,6 +2,19 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-05 (EKS managed node group)
+
+**Código**
+- Novo `eks_nodegroup.tofu` (raiz, sem módulo): `aws_iam_role.node_group` (trust `ec2.amazonaws.com`), `aws_iam_role_policy_attachment.node_group_role_attachment` (`for_each` em `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly`) e `aws_eks_node_group.default` nas 3 subnets **cluster**: SPOT, `t3.medium`, `BOTTLEROCKET_x86_64`, 40 GiB, scaling 1/1/2, `max_unavailable = 1`, labels `environment`/`team`, tags, `depends_on` nas policies.
+- `variables.tofu`: + 9 variáveis `eks_node_*`; `example.tfvars` (e dev/prod.tfvars) com os mesmos valores.
+- Nova pasta `k8s/`: `whoami.yaml` (Deployment 2 réplicas `traefik/whoami:v1.10.2` + Service ClusterIP) e `TUTORIAL.md` (cluster **Kind** local; cita `kind-config.yaml`, que não está no repo).
+- `fmt -check` ✅, `validate` ✅, `plan -target=module.vpc -target=aws_eks_node_group.default` = **39 to add** (5 do node group). Não aplicado.
+- ⚠️ Role com nome fixo `eks-node-group-example` (colide entre ambientes); `node_group_name` sem ambiente; label `environment = development` também no `prod.tfvars`; `description` do `ami_type` cita AL2 (inexistente no k8s ≥ 1.33); SPOT com um tipo só.
+
+**Docs**
+- Novo `32-eks-node-group.md`: managed node group x Fargate x Auto Mode, passos 1–3 (role + policies, argumentos do node group, variáveis), plan real, como testar com `kubectl` e `k8s/whoami.yaml`, custos SPOT, 6 pontos de atenção e pegadinhas.
+- `30-eks.md` (nodes ✅, ponto 1 resolvido), `31-comandos.md` (seção node group), `ARQUITETURA.md` (node group no diagrama e no ASCII, 53 recursos, pendência 4a, custos, histórico), README (árvore, tabela, resumo), `10` (árvore e tabela).
+
 ## 2026-12-02 (código de volta à raiz com `.tfvars` + EKS)
 
 **Código**

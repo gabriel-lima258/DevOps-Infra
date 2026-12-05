@@ -374,3 +374,74 @@ variable "cluster_log_retention_in_days" {
   type        = number
   default     = 7
 }
+
+# EKS node group
+
+variable "eks_node_group_name" {
+  description = "The name of the EKS node group"
+  type        = string
+  default     = "algadelivery-ng-default"
+}
+
+variable "eks_node_group_scaling" {
+  description = "The scaling configuration for the EKS node group"
+  type = object({
+    desired_size = number
+    max_size     = number
+    min_size     = number
+  })
+  default = {
+    desired_size = 1
+    max_size     = 2
+    min_size     = 1
+  }
+}
+
+variable "eks_node_group_max_unavailable" {
+  description = "The maximum number of unavailable nodes during an update for the EKS node group"
+  type        = number
+  default     = 1
+}
+
+variable "eks_node_group_instance_types" {
+  description = "The instance types for the EKS node group"
+  type        = list(string)
+  default     = ["t3.medium"]
+}
+
+variable "eks_node_group_capacity_type" {
+  description = "The capacity type for the EKS node group (SPOT or ON_DEMAND)"
+  type        = string
+  default     = "SPOT"
+}
+
+variable "eks_node_group_ami_type" {
+  description = "The AMI type for the EKS node group (AL2_x86_64, AL2_x86_64_GPU, AL2_ARM_64, AL2_ARM_64_NVIDIA)"
+  type        = string
+  default     = "BOTTLEROCKET_x86_64"
+}
+
+variable "eks_node_group_disk_size" {
+  description = "The disk size in GiB for the EKS node group"
+  type        = number
+  default     = 40
+}
+
+variable "eks_node_group_labels" {
+  description = "The labels to apply to the EKS node group"
+  type        = map(string)
+  default = {
+    "environment" = "development"
+    "team"        = "delivery"
+  }
+}
+
+variable "eks_node_role_policy_arns" {
+  description = "The ARNs of the IAM policies to attach to the EKS node group role"
+  type        = list(string)
+  default = [
+    "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+    "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+    "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+  ]
+}

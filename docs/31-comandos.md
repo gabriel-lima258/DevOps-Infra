@@ -218,6 +218,31 @@ tofu destroy -var-file=dev.tfvars
 kubectl config delete-context arn:aws:eks:us-east-1:<conta>:cluster/development-algadelivery-cluster
 ```
 
+## EKS node group (doc 32)
+
+```bash
+# rede + cluster + node group (o node group puxa o cluster pela dependência)
+tofu plan  -var-file=dev.tfvars -target=module.vpc -target=aws_eks_node_group.default -out=eks.tfplan
+tofu apply eks.tfplan                                                  # ~15 min (cluster + nodes)
+
+aws eks update-kubeconfig --region us-east-1 --name development-algadelivery-cluster
+kubectl get nodes -o wide            # nodes Ready, Bottlerocket, IP 172.25.x
+kubectl get nodes --show-labels      # environment, team, capacityType=SPOT
+
+# app de teste
+kubectl apply -f k8s/whoami.yaml
+kubectl get pods -o wide
+kubectl port-forward svc/whoami 8080:80          # outro terminal: curl localhost:8080
+kubectl delete -f k8s/whoami.yaml
+
+# na AWS (só leitura)
+aws eks describe-nodegroup --cluster-name development-algadelivery-cluster \
+  --nodegroup-name algadelivery-ng-default \
+  --query 'nodegroup.{status:status,capacity:capacityType,ami:amiType,scaling:scalingConfig}'
+
+tofu destroy -var-file=dev.tfvars
+```
+
 ## Outputs
 
 Detalhes em [07-outputs.md](07-outputs.md).

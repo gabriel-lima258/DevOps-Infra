@@ -67,3 +67,32 @@ cluster_endpoint_access = {
 cluster_log_types = ["api", "audit", "authenticator"]
 
 cluster_log_retention_in_days = 7
+
+eks_node_group_name = "algadelivery-ng-default"
+
+eks_node_group_scaling = {
+  desired_size = 1
+  max_size     = 2
+  min_size     = 1
+}
+
+eks_node_group_max_unavailable = 1
+
+eks_node_group_instance_types = ["t3.medium"]
+
+eks_node_group_capacity_type = "SPOT"
+
+eks_node_group_ami_type = "BOTTLEROCKET_x86_64"
+
+eks_node_group_disk_size = 40
+
+eks_node_group_labels = {
+  "environment" = "development"
+  "team"        = "delivery"
+}
+
+eks_node_role_policy_arns = [
+  "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+  "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+  "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+]
