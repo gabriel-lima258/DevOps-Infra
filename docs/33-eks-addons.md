@@ -372,10 +372,10 @@ Funciona no apply feliz, mas quebra quando o cluster **não existe**: foi o que 
 | Add-on | Para que | Precisa de |
 |--------|----------|------------|
 | `eks-pod-identity-agent` | Dar uma **role IAM a um pod** (ex.: o app de pedidos falar com o MSK, doc 28) | Nada extra |
-| `metrics-server` | `kubectl top` e autoscaling de pods (HPA) | Nada extra |
+| ✅ `metrics-server` | `kubectl top` e autoscaling de pods (HPA) | Nada extra (owner `community`, sem IAM): instalado no [doc 36](36-eks-addon-metrics-server.md) |
 | ✅ `aws-ebs-csi-driver` | Volumes persistentes (EBS) para pods | Role IAM via IRSA: configurado no [doc 34](34-eks-ebs-csi-driver.md) |
 
-Com o map, instalar um deles é só mais uma linha: `metrics-server = {}`.
+Com o map, instalar um deles é só mais uma linha, como foi feito com o `metrics-server` (doc 36).
 
 ## Pegadinhas
 

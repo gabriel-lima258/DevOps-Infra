@@ -2,6 +2,17 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-06 (desafio: EKS add-on Metrics Server)
+
+**Código**
+- `variables.tofu`: `metrics-server = { version = "v0.9.1-eksbuild.2" }` no map `eks_addons` (uma linha; o `for_each` cria `aws_eks_addon.main["metrics-server"]`). Owner `community`, `requiresIamPermissions = false` → **sem IRSA**.
+- Node group: `t3.medium` SPOT → **`c7i-flex.large` ON_DEMAND** (`dev.tfvars`, `example.tfvars`, defaults). A conta está no **Free Plan**: o Auto Scaling recusava `t3.medium` (`not eligible for Free Tier`); o node group ficava `CREATING` sem EC2.
+- dev: etapa A (base 6.08) com `-target` = 46 to add; travou no node group → Ctrl+C (recursos `tainted`, sem órfãos) → troca de instância → `3 added, 3 destroyed`. Etapa B: `fmt` ✅, `validate` ✅, plan **1 to add, 0 to change, 0 to destroy**; add-on `ACTIVE` em 36s; APIService `True`; `kubectl top nodes` 55m/587Mi; HPA `whoami` `0%/50%` → com carga `159%/50%`, 2→4 réplicas. `destroy` = **47 destroyed**.
+
+**Docs**
+- Novo `36-eks-addon-metrics-server.md`: o que é e como funciona, owner community x aws, por que não precisa de IRSA, uma linha no map, versão e compatibilidade, planos e provas reais, HPA e "50% do request", diagnóstico, versão fixa x sem versão (desafio extra), o bloqueio do Free Plan.
+- `32` (ponto 7 Free Plan, instância nova), `33` (metrics-server ✅), `31` (seção Metrics Server/HPA), `ARQUITETURA` (add-on, instância, 63 recursos, histórico), README.
+
 ## 2026-12-06 (Helm: chart, values e release)
 
 **Código**

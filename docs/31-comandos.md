@@ -308,6 +308,28 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## Metrics Server e HPA (doc 36)
+
+```bash
+aws eks describe-addon-versions --addon-name metrics-server --kubernetes-version 1.37 \
+  --query 'addons[].{owner:owner,v:addonVersions[:3].[addonVersion,compatibilities[0].defaultVersion]}'
+aws eks describe-addon --cluster-name development-algadelivery-cluster --addon-name metrics-server \
+  --query 'addon.{status:status,version:addonVersion,issues:health.issues}'
+kubectl get deploy metrics-server -n kube-system
+kubectl get apiservice v1beta1.metrics.k8s.io           # AVAILABLE True
+kubectl describe apiservice v1beta1.metrics.k8s.io      # o motivo, quando False
+kubectl top nodes
+kubectl top pods -A
+
+# HPA
+kubectl autoscale deployment whoami --cpu=50% --min=2 --max=4
+kubectl get hpa whoami -w
+kubectl describe hpa whoami                             # eventos de escala
+
+# conta Free Plan: tipos de EC2 aceitos
+aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true --query 'InstanceTypes[].InstanceType'
+```
+
 ## Helm (doc 35)
 
 ```bash

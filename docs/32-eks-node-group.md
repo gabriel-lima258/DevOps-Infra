@@ -81,8 +81,8 @@ resource "aws_eks_node_group" "default" {
   node_role_arn   = aws_iam_role.node_group.arn
   subnet_ids      = module.vpc.subnet_pvt_ids["cluster"]
 
-  capacity_type  = var.eks_node_group_capacity_type      # SPOT
-  instance_types = var.eks_node_group_instance_types     # ["t3.medium"]
+  capacity_type  = var.eks_node_group_capacity_type      # ON_DEMAND (era SPOT)
+  instance_types = var.eks_node_group_instance_types     # ["c7i-flex.large"] (era t3.medium, ver ponto 7)
   ami_type       = var.eks_node_group_ami_type           # BOTTLEROCKET_x86_64
   disk_size      = var.eks_node_group_disk_size          # 40
 
@@ -111,7 +111,7 @@ resource "aws_eks_node_group" "default" {
 | `cluster_name` | Em qual cluster os nodes entram | Referência ao `aws_eks_cluster.main`: o node group só é criado depois do cluster `ACTIVE` |
 | `subnet_ids` | Onde as EC2 nascem | As 3 subnets **cluster** (privadas, a/b/c). Para baixar imagens elas saem pelo **NAT** (doc 15): sem NAT, os nodes ficam `NotReady`/`ImagePullBackOff` |
 | `capacity_type` | `ON_DEMAND` ou `SPOT` | **SPOT** = capacidade ociosa da AWS com ~60–70% de desconto, mas a AWS pode tomar a máquina com 2 min de aviso. Ótimo para estudo e dev |
-| `instance_types` | Tipos de EC2 aceitos | `t3.medium` (2 vCPU, 4 GiB). Lista: com SPOT, quanto mais tipos, menor a chance de faltar capacidade (ver [ponto 5](#5-spot-com-um-tipo-só)) |
+| `instance_types` | Tipos de EC2 aceitos | `c7i-flex.large` (2 vCPU, 4 GiB; antes `t3.medium`, recusado no Free Plan, [ponto 7](#7-conta-no-free-plan-só-tipos-free-tier-eligible)). Lista: com SPOT, quanto mais tipos, menor a chance de faltar capacidade (ver [ponto 5](#5-spot-com-um-tipo-só)) |
 | `ami_type` | O sistema operacional dos nodes | `BOTTLEROCKET_x86_64`: SO da AWS feito **só para containers** (mínimo, sem SSH/pacotes, sistema read-only, atualiza por imagem). Outras opções: `AL2023_x86_64_STANDARD`, `AL2023_ARM_64_STANDARD`, `BOTTLEROCKET_ARM_64` |
 | `disk_size` | Disco (GiB) de cada node | 40 GiB: guarda as imagens dos containers. Só funciona **sem** launch template |
 | `scaling_config` | Mínimo, desejado e máximo de nodes | O ASG mantém `desired_size`. `max_size` é o teto para um autoscaler futuro (Cluster Autoscaler/Karpenter); hoje nada sobe sozinho |
@@ -127,8 +127,8 @@ resource "aws_eks_node_group" "default" {
 | `eks_node_group_name` | `string` | `algadelivery-ng-default` | ✅ igual |
 | `eks_node_group_scaling` | `object({desired_size, max_size, min_size})` | `1 / 2 / 1` | ✅ igual |
 | `eks_node_group_max_unavailable` | `number` | `1` | ✅ |
-| `eks_node_group_instance_types` | `list(string)` | `["t3.medium"]` | ✅ |
-| `eks_node_group_capacity_type` | `string` | `SPOT` | ✅ |
+| `eks_node_group_instance_types` | `list(string)` | `["c7i-flex.large"]` (era `t3.medium`) | ✅ |
+| `eks_node_group_capacity_type` | `string` | `ON_DEMAND` (era `SPOT`) | ✅ |
 | `eks_node_group_ami_type` | `string` | `BOTTLEROCKET_x86_64` | ✅ |
 | `eks_node_group_disk_size` | `number` | `40` | ✅ |
 | `eks_node_group_labels` | `map(string)` | `environment = development`, `team = delivery` | ✅ (⚠️ também no `prod.tfvars`, ver [ponto 3](#3-label-environment--development-fixo)) |
@@ -197,6 +197,7 @@ Preços em `us-east-1`:
 | Item | Preço |
 |------|-------|
 | Cluster EKS (doc 30) | US$ 0,10/h |
+| **`c7i-flex.large` on-demand** (atual) | ~US$ 0,085/h |
 | `t3.medium` on-demand | US$ 0,0416/h |
 | `t3.medium` **SPOT** | ~US$ 0,012–0,016/h (varia por AZ e hora) |
 | EBS gp3 40 GiB por node | ~US$ 3,20/mês (~US$ 0,0044/h) |
@@ -249,6 +250,10 @@ eks_node_group_instance_types = ["t3.medium", "t3a.medium", "t3.large"]
 ### 6. `desired_size` x autoscaler
 
 Hoje nada muda o número de nodes sozinho. Se um Cluster Autoscaler/Karpenter entrar, ele altera o `desired_size` e o próximo `plan` tenta voltar para 1. Solução: `lifecycle { ignore_changes = [scaling_config[0].desired_size] }` (doc 25).
+
+### 7. Conta no Free Plan: só tipos free-tier eligible
+
+Descoberto em 2026-12-06 (doc 36): a conta está no **plano gratuito** da AWS, e o Auto Scaling recusa `t3.medium` com `The specified instance type is not eligible for Free Tier`. O node group fica em `CREATING` sem nenhuma EC2, e os testes anteriores deste doc nunca tinham chegado a ter nodes. Tipos aceitos: `c7i-flex.large`, `m7i-flex.large`, `t3.micro/small`, `t4g.micro/small`... A troca foi para `c7i-flex.large` ON_DEMAND. Saindo do Free Plan (upgrade da conta no console), o `t3.medium` SPOT volta a funcionar.
 
 ## Pegadinhas
 

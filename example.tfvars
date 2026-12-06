@@ -97,9 +97,9 @@ eks_node_group_scaling = {
 
 eks_node_group_max_unavailable = 1
 
-eks_node_group_instance_types = ["t3.medium"]
+eks_node_group_instance_types = ["c7i-flex.large"]
 
-eks_node_group_capacity_type = "SPOT"
+eks_node_group_capacity_type = "ON_DEMAND"
 
 eks_node_group_ami_type = "BOTTLEROCKET_x86_64"
 

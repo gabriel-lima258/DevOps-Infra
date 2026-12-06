@@ -410,15 +410,15 @@ variable "eks_node_group_max_unavailable" {
 }
 
 variable "eks_node_group_instance_types" {
-  description = "The instance types for the EKS node group"
+  description = "The instance types for the EKS node group (Free Plan accounts only accept free-tier eligible types, e.g. c7i-flex.large)"
   type        = list(string)
-  default     = ["t3.medium"]
+  default     = ["c7i-flex.large"]
 }
 
 variable "eks_node_group_capacity_type" {
   description = "The capacity type for the EKS node group (SPOT or ON_DEMAND)"
   type        = string
-  default     = "SPOT"
+  default     = "ON_DEMAND"
 }
 
 variable "eks_node_group_ami_type" {
@@ -463,6 +463,9 @@ variable "eks_addons" {
     }
     kube-proxy = {}
     coredns    = {}
+    metrics-server = {
+      version = "v0.9.1-eksbuild.2"
+    }
   }
 }
 
