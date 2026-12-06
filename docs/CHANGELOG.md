@@ -2,6 +2,17 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-06 (Helm: chart, values e release)
+
+**Código**
+- Novo `k8s/helm/postgres/`: `Chart.yaml` (`postgres-aw` 1.0.0, `appVersion` 17.5), `values.yaml` (réplicas, imagem, porta, storage gp3 2Gi, credenciais) e `templates/` com Secret `postgres-cred`, Service headless `postgres` e StatefulSet `postgres` (`volumeClaimTemplates` na gp3).
+- 🔴 Pasta `template/` → **`templates/`**: com o nome errado, `helm lint` só avisava e `helm template` gerava **zero** manifestos. Depois: lint ✅, 3 objetos renderizados, `kubectl apply --dry-run=client` ✅. Helm v4.3.2. Não instalado em cluster.
+- ⚠️ Senha em texto puro no `values.yaml`; nomes fixos (sem `.Release.Name`); imagem `algadelivery:v1.0.0` (não é a oficial do Postgres; no EKS daria `ImagePullBackOff`); valores sem `quote`; `uninstall` não apaga o PVC (EBS cobrando).
+
+**Docs**
+- Novo `35-helm-chart-values-release.md`: chart x values x release (paralelo com módulo/tfvars/state), anatomia do chart, o bug do `templates/`, templates Go e objetos built-in, onde cada value é usado, Secret/Service headless/StatefulSet, precedência de values, ciclo de vida da release (revisões, rollback, Secret `sh.helm.release.v1.*`), `lint`/`template`/`--dry-run`/`diff`, testes, 8 pontos de atenção e pegadinhas.
+- `31` (seção Helm), README (tabela e árvore), `10`, `ARQUITETURA` (histórico).
+
 ## 2026-12-05 (EBS CSI driver + StorageClass gp3)
 
 **Código**

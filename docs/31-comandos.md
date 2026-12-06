@@ -308,6 +308,27 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## Helm (doc 35)
+
+```bash
+# sem cluster: conferir e renderizar
+helm lint k8s/helm/postgres
+helm template db k8s/helm/postgres                              # todos os manifestos
+helm template db k8s/helm/postgres -s templates/postgres.secret.yaml
+helm template db k8s/helm/postgres --set storage.size=5Gi | kubectl apply --dry-run=client -f -
+
+# release: instalar, atualizar, histórico, voltar, remover
+helm install db k8s/helm/postgres --set credential.password="$PG_PASS"
+helm upgrade db k8s/helm/postgres --reuse-values --set storage.size=3Gi
+helm upgrade --install db k8s/helm/postgres -f values-dev.yaml   # instala ou atualiza
+helm list -A
+helm history db
+helm rollback db 1
+helm get values db --all            # values em uso
+helm get manifest db                # manifestos aplicados
+helm uninstall db && kubectl delete pvc -l app=postgres   # o PVC não sai sozinho
+```
+
 ## Outputs
 
 Detalhes em [07-outputs.md](07-outputs.md).

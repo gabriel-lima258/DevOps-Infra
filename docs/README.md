@@ -44,6 +44,7 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 32 | [32-eks-node-group.md](32-eks-node-group.md) | EKS node group: role dos nodes, SPOT, Bottlerocket, labels x tags, testar com `k8s/whoami.yaml`, custos |
 | 33 | [33-eks-addons.md](33-eks-addons.md) | EKS add-ons: `vpc-cni`, `kube-proxy`, `coredns`, self-managed x gerenciado, versões, ordem de criação, o apply parcial do dev e como recuperar |
 | 34 | [34-eks-ebs-csi-driver.md](34-eks-ebs-csi-driver.md) | EBS CSI driver: PVC/PV/StorageClass, IRSA com OIDC (role por service account), policy V2, provider kubernetes, StorageClass gp3 default, testar com `k8s/pvc-demo.yaml`, EBS órfãos |
+| 35 | [35-helm-chart-values-release.md](35-helm-chart-values-release.md) | Helm: chart x values x release, anatomia (`Chart.yaml`, `templates/`), templates Go, precedência de values, install/upgrade/history/rollback, onde a release fica, `helm template` como "plan", chart do Postgres (StatefulSet + Secret + Service headless) |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -63,6 +64,7 @@ devops/
 ├── eks_storage_class.tofu # Kubernetes: StorageClass gp3 (default) e gp2 sem default (provider kubernetes)
 ├── eks_nodegroup.tofu     # EKS: role dos nodes + 3 policies + managed node group (SPOT, Bottlerocket)
 ├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml de teste) + TUTORIAL.md do Kind
+│   └── helm/postgres/     # Helm chart: Chart.yaml, values.yaml, templates/ (Secret, Service headless, StatefulSet)
 ├── example.tfvars         # modelo versionado dos valores
 ├── dev.tfvars · prod.tfvars   # valores de cada ambiente (fora do git)
 ├── modules/

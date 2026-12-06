@@ -267,6 +267,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Data | Mudança |
 |------|---------|
 | 2026-12-02 | **Código de volta à raiz** com `dev.tfvars`/`prod.tfvars` (`envs/` removido, mesma key de state) · **EKS** (`eks.tofu`: cluster 1.37 nas subnets cluster, IAM role, SG 443, log group 7 dias) · aplicado com `-target` (VPC + EKS), testado e destruído |
+| 2026-12-06 | **Helm chart** `k8s/helm/postgres` (Secret + Service headless + StatefulSet com PVC gp3) · fora do OpenTofu, não instalado · `template/` → `templates/` (antes renderizava zero manifestos) |
 | 2026-12-05 | **EBS CSI driver** (add-on + OIDC provider + role IRSA + `AmazonEBSCSIDriverPolicyV2`) · provider `kubernetes` · StorageClass `gp3` default · `k8s/pvc-demo.yaml` · plan 47 to add (não aplicado) |
 | 2026-12-05 | **EKS add-ons** (`eks_addons.tofu`: `vpc-cni`, `kube-proxy`, `coredns` gerenciados; `bootstrap_self_managed_addons = false`) · cluster renomeado para `aws_eks_cluster.main` · apply parcial no dev, depois import dos órfãos + destroy (11), state vazio (doc 33) |
 | 2026-12-05 | **EKS node group** (`eks_nodegroup.tofu`: role + 3 policies + `aws_eks_node_group` SPOT Bottlerocket nas subnets cluster) · `k8s/whoami.yaml` de teste · `plan` = 39 to add (não aplicado) |

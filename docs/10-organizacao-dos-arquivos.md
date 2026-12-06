@@ -46,6 +46,7 @@ devops/
 | `outputs.tofu` | Saídas (ver [07-outputs.md](07-outputs.md)) |
 | `eks.tofu` | O cluster EKS e suas peças, **sem módulo** (ver [30-eks.md](30-eks.md)) |
 | `eks_addons.tofu` | Os add-ons gerenciados do EKS (ver [33-eks-addons.md](33-eks-addons.md)) e o EBS CSI driver com OIDC + role (ver [34](34-eks-ebs-csi-driver.md)) |
+| `k8s/helm/postgres/` | **Não é OpenTofu:** um Helm chart (ver [35-helm-chart-values-release.md](35-helm-chart-values-release.md)). `templates/` (plural) é obrigatório |
 | `eks_storage_class.tofu` | Objetos **do Kubernetes** (provider `kubernetes`): StorageClass gp3 (ver [34](34-eks-ebs-csi-driver.md)) |
 | `eks_nodegroup.tofu` | Os nodes do EKS: role, policies e managed node group (ver [32-eks-node-group.md](32-eks-node-group.md)) |
 | `*.tfvars` | Os **valores** de cada ambiente (ver [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md)) |
