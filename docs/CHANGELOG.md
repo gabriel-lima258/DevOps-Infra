@@ -2,6 +2,19 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-08 (certificado ACM via Cloudflare + listener HTTPS)
+
+**Código**
+- `providers.tofu`: `cloudflare/cloudflare` **5.29.0** + `provider "cloudflare" { api_token = var.cloudflare_api_token }`.
+- `variables.tofu`: `cloudflare_api_token`, `cloudflare_zone_id`, `cloudflare_dns_ttl` (300), `cloudflare_validation_timeout` (10m), `domain_name`. `example.tfvars`: `domain_name = "*.dev.algadelivery.com.br"`.
+- Novo `acm.tofu`: `aws_acm_certificate.main` (validação DNS), `cloudflare_dns_record.validation` (`for_each` sobre `domain_validation_options`, `trimsuffix`, `proxied = false`), `aws_acm_certificate_validation.main` (espera o ISSUED).
+- Novo `k8s/ingress-https.yaml`: listeners 80 + 443, `certificate-arn`, `ssl-redirect: '443'`.
+- ⚠️ `fmt` reprova `acm.tofu` e os tfvars; provider exige `init -upgrade`; o ARN do Ingress é de **outra conta**; `cloudflare_zone_id` ainda placeholder; token com default `""` e sem `sensitive`; mesmo `metadata.name` do `ingress-host.yaml`. Não aplicado.
+
+**Docs**
+- Novo `39-acm-https-cloudflare.md`: validação DNS, provider cloudflare v5 e token, curinga e o que ele cobre, `for_each` com chave conhecida e valores no apply, recurso de espera, anotações HTTPS, descoberta automática do certificado, proxy x DNS only, testes com `curl`/`openssl`, 8 pontos de atenção e pegadinhas.
+- `38` (pontos 4 e 5 resolvidos), `31` (seção ACM), `10`, README, `ARQUITETURA` (70 recursos, fluxo HTTPS, histórico).
+
 ## 2026-12-08 (Ingress por host e por caminho + Cloudflare)
 
 **Manifestos (`k8s/`)**

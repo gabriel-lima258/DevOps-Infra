@@ -115,3 +115,7 @@ eks_node_role_policy_arns = [
   "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
   "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
 ]
+
+cloudflare_api_token = ""
+domain_name          = "*.dev.algadelivery.com.br"
+cloudflare_zone_id   = "value-to-be-set"

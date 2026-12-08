@@ -508,3 +508,34 @@ variable "alb_controller" {
     policyName     = "AWSLoadBalancerControllerIAMPolicy"
   }
 }
+
+// Cloudflare
+variable "cloudflare_api_token" {
+  description = "Cloudflare API token for managing DNS records"
+  type        = string
+  default     = ""
+}
+
+variable "cloudflare_zone_id" {
+  description = "Cloudflare Zone ID for the domain"
+  type        = string
+  default     = ""
+}
+
+variable "cloudflare_dns_ttl" {
+  description = "TTL for Cloudflare DNS records"
+  type        = number
+  default     = 300
+}
+
+variable "cloudflare_validation_timeout" {
+  description = "Timeout for ACM certificate validation"
+  type        = string
+  default     = "10m"
+}
+
+variable "domain_name" {
+  description = "The domain name for the ACM certificate"
+  type        = string
+  default     = ""
+}

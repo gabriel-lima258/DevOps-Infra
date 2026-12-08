@@ -292,9 +292,13 @@ O `modules/vpc` ainda não marca as subnets públicas com `kubernetes.io/role/el
 
 ### 4. Universal SSL não cobre `hellojava.dev.algadelivery.com.br`
 
+> ✅ Resolvido com um certificado ACM `*.dev.algadelivery.com.br` no ALB e o CNAME em DNS only: [doc 39](39-acm-https-cloudflare.md).
+
 Ver [seção 4](#4-subdomínio-de-2º-nível-e-o-certificado-universal). Com o proxy laranja e HTTPS, o navegador recusa a conexão. O mais simples é usar `hellojava-dev.algadelivery.com.br`.
 
 ### 5. Só HTTP até o ALB
+
+> ✅ Listener HTTPS :443 com certificado ACM e redirect 80 → 443: [doc 39](39-acm-https-cloudflare.md).
 
 Com **Flexible**, o usuário vê o cadeado, mas o trecho Cloudflare → AWS vai em **texto puro** pela internet. Para estudo é aceitável; para dados reais, HTTPS no ALB (ACM) + modo **Full (strict)**. Com **DNS only**, nem o cadeado existe.
 

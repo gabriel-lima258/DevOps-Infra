@@ -308,6 +308,22 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## ACM e Cloudflare (doc 39)
+
+```bash
+export TF_VAR_cloudflare_api_token="..."          # no .env, nunca em tfvars versionado
+tofu init -upgrade -var-file=dev.tfvars            # instala cloudflare/cloudflare
+tofu apply -var-file=dev.tfvars -target=aws_acm_certificate_validation.main   # só o certificado
+
+aws acm list-certificates --query 'CertificateSummaryList[].[DomainName,Status,CertificateArn]' --output table
+aws acm describe-certificate --certificate-arn <arn> --query 'Certificate.DomainValidationOptions[].ResourceRecord'
+
+kubectl apply -f k8s/ingress-https.yaml            # listener 443 + redirect
+curl -sI http://hellojava.dev.algadelivery.com.br | grep -iE '^HTTP|location'      # 301
+curl -sv https://hellojava.dev.algadelivery.com.br 2>&1 | grep -E 'subject:|issuer:'
+openssl s_client -connect hellojava.dev.algadelivery.com.br:443 -servername hellojava.dev.algadelivery.com.br </dev/null | openssl x509 -noout -subject -dates
+```
+
 ## Ingress e DNS (doc 38)
 
 ```bash

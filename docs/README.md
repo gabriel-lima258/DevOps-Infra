@@ -48,6 +48,7 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 36 | [36-eks-addon-metrics-server.md](36-eks-addon-metrics-server.md) | Desafio Metrics Server: add-on community, por que não precisa de IRSA, uma linha no map, plan só com o add-on, 4 provas reais, HPA (50% do request), diagnóstico, versão fixa x sem versão, o bloqueio do Free Plan |
 | 37 | [37-aws-load-balancer-controller-helm.md](37-aws-load-balancer-controller-helm.md) | AWS Load Balancer Controller: ClusterIP x NodePort x LoadBalancer x Ingress, ALB/NLB, por que Helm e não add-on, provider `helm` (`helm_release`, `yamlencode`), policy oficial do JSON, IRSA reaproveitando o OIDC, Ingress de exemplo, tags de subnet, ALB órfão no destroy |
 | 38 | [38-ingress-host-path-cloudflare.md](38-ingress-host-path-cloudflare.md) | Ingress por host e por caminho no ALB (`k8s/apps.yaml`, `ingress-host.yaml`, `ingress-path.yaml`): anotações, IngressGroup, CNAME no Cloudflare, proxy laranja x DNS only, modos SSL, Universal SSL x subdomínio de 2º nível |
+| 39 | [39-acm-https-cloudflare.md](39-acm-https-cloudflare.md) | Certificado ACM `*.dev` validado por DNS no Cloudflare (provider `cloudflare` v5, `for_each` em `domain_validation_options`, `aws_acm_certificate_validation`), listener HTTPS no ALB (`certificate-arn`, `ssl-redirect`), proxy x DNS only, token no `.env` |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -65,10 +66,11 @@ devops/
 ├── eks.tofu               # EKS: IAM role, SG, log group, cluster (direto na raiz, sem módulo)
 ├── eks_addons.tofu        # EKS: add-ons gerenciados (vpc-cni, kube-proxy, coredns) + EBS CSI driver com IRSA (OIDC + role)
 ├── eks_storage_class.tofu # Kubernetes: StorageClass gp3 (default) e gp2 sem default (provider kubernetes)
+├── acm.tofu               # certificado ACM + CNAME de validação no Cloudflare + espera do ISSUED
 ├── eks_alb_controller.tofu # AWS Load Balancer Controller: policy, role IRSA, helm_release (provider helm)
 ├── policy/iam_policy.json # policy oficial do LBC (v3.6.2)
 ├── eks_nodegroup.tofu     # EKS: role dos nodes + 3 policies + managed node group (SPOT, Bottlerocket)
-├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml, apps.yaml, ingress-host.yaml, ingress-path.yaml) + TUTORIAL.md do Kind
+├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml, apps.yaml, ingress-host.yaml, ingress-path.yaml, ingress-https.yaml) + TUTORIAL.md do Kind
 │   └── helm/postgres/     # Helm chart: Chart.yaml, values.yaml, templates/ (Secret, Service headless, StatefulSet)
 ├── example.tfvars         # modelo versionado dos valores
 ├── dev.tfvars · prod.tfvars   # valores de cada ambiente (fora do git)
@@ -82,7 +84,7 @@ devops/
 ```
 
 - **OpenTofu:** 1.13.1
-- **Providers:** `hashicorp/aws` 6.75.0 (`~> 6.0`), `hashicorp/kubernetes` 3.6.0 (`~> 3.5`), `hashicorp/helm` 3.3.0 (fixo), `hashicorp/http` (`~> 3.0`), `hashicorp/tls` (`~> 4.0`), `hashicorp/local` (`~> 2.0`), `hashicorp/random` (`~> 3.7`). Um `.terraform.lock.hcl` na raiz
+- **Providers:** `hashicorp/aws` 6.75.0 (`~> 6.0`), `hashicorp/kubernetes` 3.6.0 (`~> 3.5`), `hashicorp/helm` 3.3.0 (fixo), `cloudflare/cloudflare` 5.29.0 (fixo), `hashicorp/http` (`~> 3.0`), `hashicorp/tls` (`~> 4.0`), `hashicorp/local` (`~> 2.0`), `hashicorp/random` (`~> 3.7`). Um `.terraform.lock.hcl` na raiz
 - **Região:** `us-east-1`
 - **Ambiente = arquivo de valores:** o mesmo código serve dev e prod; o `-var-file` escolhe os valores **e** o state ([doc 29](29-ambientes-com-tfvars.md)).
 
