@@ -238,6 +238,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Subnet privada → internet (só saída) | subnet privada → rt-private → NAT → rt do NAT → IGW → Internet | ✅ (`nat_gateway_id` corrigido no módulo) |
 | Subnet pública → internet | subnet pública → rt-public → IGW → Internet | ✅ se o recurso tiver IP público |
 | Internet → recurso público (ex.: ALB) | Internet → IGW → rt-public → subnet pública | ✅ se o recurso tiver IP público + security group liberando |
+| Domínio → app no EKS | navegador → DNS Cloudflare (CNAME → `…elb.amazonaws.com`, proxy) → ALB (subnet pública) → IP do pod | ⏸️ manifestos prontos (doc 38); falta tag de subnet e Service `rastreio` |
 | Internet → subnet privada | não existe, **por design** | 🔒 bloqueado, como deve ser |
 | Entre subnets da VPC | rota `local` automática em todas as tabelas | ✅ (rota) · a porta depende do SG de destino |
 | Você → API do EKS | Seu IP → internet → endpoint público do EKS (`public_access_cidrs = 0.0.0.0/0`) + **credencial IAM** admin (quem criou o cluster) | ✅ `aws eks update-kubeconfig` + `kubectl` (doc 30) |
@@ -273,6 +274,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Data | Mudança |
 |------|---------|
 | 2026-12-02 | **Código de volta à raiz** com `dev.tfvars`/`prod.tfvars` (`envs/` removido, mesma key de state) · **EKS** (`eks.tofu`: cluster 1.37 nas subnets cluster, IAM role, SG 443, log group 7 dias) · aplicado com `-target` (VPC + EKS), testado e destruído |
+| 2026-12-08 | **Ingress** por host (`hellojava.dev.algadelivery.com.br`) e por caminho (`/hello`, `/rastreio`) em `k8s/`; domínio no **Cloudflare** (CNAME para o ALB) · não aplicado (doc 38) |
 | 2026-12-08 | **AWS Load Balancer Controller** via provider `helm` 3.3.0 (`helm_release` do chart 3.6.2, role IRSA reaproveitando o OIDC, policy oficial do JSON) · não aplicado · subnets sem as tags `kubernetes.io/role/elb` (doc 37) |
 | 2026-12-06 | **Metrics Server** (`aws_eks_addon.main["metrics-server"]`, `v0.9.1-eksbuild.2`, community, sem IRSA) · node group `t3.medium` SPOT → `c7i-flex.large` ON_DEMAND (Free Plan) · EKS aplicado, provado (`kubectl top`, HPA 2→4) e destruído (doc 36) |
 | 2026-12-06 | **Helm chart** `k8s/helm/postgres` (Secret + Service headless + StatefulSet com PVC gp3) · fora do OpenTofu, não instalado · `template/` → `templates/` (antes renderizava zero manifestos) |

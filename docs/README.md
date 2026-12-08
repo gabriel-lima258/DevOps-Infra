@@ -47,6 +47,7 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 35 | [35-helm-chart-values-release.md](35-helm-chart-values-release.md) | Helm: chart x values x release, anatomia (`Chart.yaml`, `templates/`), templates Go, precedência de values, install/upgrade/history/rollback, onde a release fica, `helm template` como "plan", chart do Postgres (StatefulSet + Secret + Service headless) |
 | 36 | [36-eks-addon-metrics-server.md](36-eks-addon-metrics-server.md) | Desafio Metrics Server: add-on community, por que não precisa de IRSA, uma linha no map, plan só com o add-on, 4 provas reais, HPA (50% do request), diagnóstico, versão fixa x sem versão, o bloqueio do Free Plan |
 | 37 | [37-aws-load-balancer-controller-helm.md](37-aws-load-balancer-controller-helm.md) | AWS Load Balancer Controller: ClusterIP x NodePort x LoadBalancer x Ingress, ALB/NLB, por que Helm e não add-on, provider `helm` (`helm_release`, `yamlencode`), policy oficial do JSON, IRSA reaproveitando o OIDC, Ingress de exemplo, tags de subnet, ALB órfão no destroy |
+| 38 | [38-ingress-host-path-cloudflare.md](38-ingress-host-path-cloudflare.md) | Ingress por host e por caminho no ALB (`k8s/apps.yaml`, `ingress-host.yaml`, `ingress-path.yaml`): anotações, IngressGroup, CNAME no Cloudflare, proxy laranja x DNS only, modos SSL, Universal SSL x subdomínio de 2º nível |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -67,7 +68,7 @@ devops/
 ├── eks_alb_controller.tofu # AWS Load Balancer Controller: policy, role IRSA, helm_release (provider helm)
 ├── policy/iam_policy.json # policy oficial do LBC (v3.6.2)
 ├── eks_nodegroup.tofu     # EKS: role dos nodes + 3 policies + managed node group (SPOT, Bottlerocket)
-├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml de teste) + TUTORIAL.md do Kind
+├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml, apps.yaml, ingress-host.yaml, ingress-path.yaml) + TUTORIAL.md do Kind
 │   └── helm/postgres/     # Helm chart: Chart.yaml, values.yaml, templates/ (Secret, Service headless, StatefulSet)
 ├── example.tfvars         # modelo versionado dos valores
 ├── dev.tfvars · prod.tfvars   # valores de cada ambiente (fora do git)

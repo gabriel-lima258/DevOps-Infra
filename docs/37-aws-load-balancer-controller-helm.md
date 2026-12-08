@@ -291,7 +291,7 @@ kubectl describe sa -n kube-system aws-load-balancer-controller | grep role-arn
 kubectl logs -n kube-system deploy/aws-load-balancer-controller | tail
 ```
 
-Um Ingress para o `whoami` (exemplo, não está no repositório):
+Um Ingress para o `whoami` (exemplo, não está no repositório; os Ingress reais do projeto, por host e por caminho, estão no [doc 38](38-ingress-host-path-cloudflare.md)):
 
 ```yaml
 # k8s/whoami-ingress.yaml

@@ -2,6 +2,18 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-08 (Ingress por host e por caminho + Cloudflare)
+
+**Manifestos (`k8s/`)**
+- `apps.yaml`: Deployment `hellojava` (whoami `--name=hellojava`, 2 réplicas, readiness em `/health`) + Service ClusterIP.
+- `ingress-host.yaml`: Ingress `algadelivery-host`, host `hellojava.dev.algadelivery.com.br`, `group.name: algadelivery`.
+- `ingress-path.yaml`: Ingress `algashop-path`, `/hello` → hellojava e `/rastreio` → rastreio, `group.name: algashop`.
+- ⚠️ Service `rastreio` inexistente (o grupo `algashop` não reconcilia); `group.name` diferentes = 2 ALBs; subnets ainda sem `kubernetes.io/role/elb`; Universal SSL do Cloudflare não cobre o 2º nível `hellojava.dev...`.
+
+**Docs**
+- Novo `38-ingress-host-path-cloudflare.md`: os 3 arquivos, host x caminho, anotações, IngressGroup, CNAME no Cloudflare, proxy x DNS only, modos SSL x ALB só em HTTP, certificado Universal, como testar, custos, 8 pontos de atenção e pegadinhas.
+- `31` (seção Ingress e DNS), `37` (link), README, `ARQUITETURA` (fluxo domínio → pod, histórico).
+
 ## 2026-12-08 (AWS Load Balancer Controller via provider helm)
 
 **Código**

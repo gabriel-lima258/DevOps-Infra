@@ -308,6 +308,25 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## Ingress e DNS (doc 38)
+
+```bash
+kubectl apply -f k8s/apps.yaml
+kubectl apply -f k8s/ingress-host.yaml            # host: hellojava.dev.algadelivery.com.br
+kubectl apply -f k8s/ingress-path.yaml            # /hello e /rastreio (exige Service rastreio)
+kubectl get ingress -w                            # ADDRESS = DNS do ALB (CNAME no Cloudflare)
+kubectl describe ingress algadelivery-host        # Events
+
+ALB=$(kubectl get ingress algadelivery-host -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+curl -s -H 'Host: hellojava.dev.algadelivery.com.br' http://$ALB/ | grep -E 'Name|Hostname'   # testar sem DNS
+aws elbv2 describe-target-health --target-group-arn <tg-arn>
+
+dig +short hellojava.dev.algadelivery.com.br      # proxied: IPs do Cloudflare
+curl -sI http://hellojava.dev.algadelivery.com.br | grep -iE 'server|cf-ray'
+
+kubectl delete -f k8s/ingress-path.yaml -f k8s/ingress-host.yaml   # ANTES do tofu destroy
+```
+
 ## AWS Load Balancer Controller (doc 37)
 
 ```bash
