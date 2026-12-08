@@ -3,14 +3,14 @@
 > Diagrama vivo: atualizado a cada mudança no código. **Última atualização: 2026-12-05**, com o **EBS CSI driver** (IRSA + StorageClass gp3, doc 34), os **add-ons do EKS** (`eks_addons.tofu`: `vpc-cni`, `kube-proxy`, `coredns`) e o **node group** (`eks_nodegroup.tofu`: nodes SPOT Bottlerocket nas subnets cluster). Antes: EKS control plane e o código de volta à **raiz** com `dev.tfvars`/`prod.tfvars`.
 > O diagrama mostra o ambiente **dev** (`-var-file=dev.tfvars`). O prod é idêntico, com a VPC `172.26.0.0/16` (ver [Ambientes](#ambientes)).
 > State do dev: `s3://algadelivery-tfstate-devops/algadelivery/development/remote.tfstate` · Região: `us-east-1`
-> **Situação:** o dev foi **destruído** (state vazio; na AWS não há VPC, NAT nem EKS do projeto → custo zero). Antes, VPC + EKS foram aplicados com `-target` (24 recursos, cluster em 11m37s), testados com `kubectl` e destruídos (36 recursos, já com as sobras antigas do state). O código descreve **63 recursos** (29 `module.vpc` + 6 `module.bastion` + 4 `module.database` + 2 `module.elasticache` + 2 `module.msk` + 5 EKS + 5 node group + 4 add-ons + 4 CSI/IRSA + 2 Kubernetes). Último teste: 2026-12-06, EKS aplicado com `-target` (47 recursos), metrics-server provado, **47 destroyed**.
+> **Situação:** o dev foi **destruído** (state vazio; na AWS não há VPC, NAT nem EKS do projeto → custo zero). Antes, VPC + EKS foram aplicados com `-target` (24 recursos, cluster em 11m37s), testados com `kubectl` e destruídos (36 recursos, já com as sobras antigas do state). O código descreve **67 recursos** (4 do AWS Load Balancer Controller + 29 `module.vpc` + 6 `module.bastion` + 4 `module.database` + 2 `module.elasticache` + 2 `module.msk` + 5 EKS + 5 node group + 4 add-ons + 4 CSI/IRSA + 2 Kubernetes). Último teste: 2026-12-06, EKS aplicado com `-target` (47 recursos), metrics-server provado, **47 destroyed**.
 > 💤 **2026-12-05:** depois de um apply parcial do EKS (sem `-target=module.vpc`), o dev foi **destruído**. 10 recursos da VPC estavam fora do state (`DependencyViolation`); foram trazidos com blocos `import` e apagados (11 destroyed). State vazio, nada do projeto na AWS, custo zero ([doc 33](33-eks-addons.md#o-desfecho-destroy-órfãos-e-import-com-blocos)). Prod: nunca aplicado.
 
 ## Ambientes
 
 | Ambiente | Valores | State (S3) | VPC | Status |
 |----------|---------|------------|-----|--------|
-| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` · `development-algadelivery-vpc` | 💤 destruído em 2026-12-05 (state vazio, custo zero), depois do apply parcial do EKS (doc 33) · 2026-12-06: EKS + metrics-server aplicado, testado e destruído (doc 36) · código: 63 recursos |
+| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` · `development-algadelivery-vpc` | 💤 destruído em 2026-12-05 (state vazio, custo zero), depois do apply parcial do EKS (doc 33) · 2026-12-06: EKS + metrics-server aplicado, testado e destruído (doc 36) · código: 67 recursos |
 | production | `prod.tfvars` | `algadelivery/production/remote.tfstate` | `172.26.0.0/16` · `production-algadelivery-vpc` | ⏸️ nunca aplicado (`tofu init -reconfigure -var-file=prod.tfvars`) |
 
 Um só código na raiz (`*.tofu`) + os módulos (`modules/vpc`, `ec2`, `rds`, `elasticache`, `msk`). O `-var-file` escolhe os valores **e** o state. Os CIDRs não se sobrepõem. Detalhes em [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md) (a fase `envs/` está no [24](24-multiplos-ambientes.md)).
@@ -104,6 +104,10 @@ flowchart TB
     addons -.->|"rodam nos nodes"| ng
     addons -.->|"CreateVolume/Attach (IRSA)"| ebs
     ebs -.-|"montado no pod"| ng
+    lbc["AWS Load Balancer Controller (helm_release)<br/>chart eks/aws-load-balancer-controller 3.6.2 · role IRSA<br/>Ingress → ALB · Service LoadBalancer → NLB (criados sob demanda, fora do state)"]
+    eks --- lbc
+    lbc -.->|"rodam nos nodes"| ng
+    internet -.->|"ALB (quando houver Ingress, subnets públicas)"| lbc
     eip --- ec2B
     sgB -.- ec2B
 
@@ -131,7 +135,7 @@ flowchart TB
     class rds rdsc
     class valkey cachec
     class msk mskc
-    class eks,ng,addons,ebs eksc
+    class eks,ng,addons,ebs,lbc eksc
     style mod fill:transparent,stroke:#64748b,stroke-dasharray:6 4
 ```
 
@@ -178,6 +182,7 @@ flowchart TB
 │                   subnets cluster (a,b,c) · role com 3 policies de node    │
 │  add-ons (eks_addons.tofu): vpc-cni · kube-proxy · coredns (gerenciados) │
 │  + aws-ebs-csi-driver (role IRSA via OIDC) · StorageClass gp3 default    │
+│  AWS Load Balancer Controller (helm_release, role IRSA): Ingress → ALB    │
 │        você ──SSH──► Elastic IP ──► bastion                                 │
 │        você ──kubectl (443)──► API do EKS                                   │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -205,7 +210,8 @@ flowchart TB
 | **EKS add-ons** (`eks_addons.tofu`) | `aws_eks_addon.main["vpc-cni"\|"kube-proxy"\|"coredns"\|"metrics-server"]` | Add-ons gerenciados (`bootstrap_self_managed_addons = false` no cluster) · `vpc-cni` fixo `v1.22.4-eksbuild.10`, os outros na versão padrão do k8s 1.37 | 4 |
 | **EBS CSI driver + IRSA** (`eks_addons.tofu`) | `aws_eks_addon.csi_driver` · `aws_iam_openid_connect_provider.eks` · `aws_iam_role.eks_addon_csi_driver` · `aws_iam_role_policy_attachment.eks_addon_csi_driver` (+ `data.tls_certificate.oidc`) | Add-on `aws-ebs-csi-driver` `v1.67.2-eksbuild.1` · OIDC do cluster · role `development-algadelivery-addon-aws-ebs-csi-driver-role` (só o SA `kube-system:ebs-csi-controller-sa`) · `AmazonEBSCSIDriverPolicyV2` | 4 |
 | **Kubernetes** (`eks_storage_class.tofu`, provider `kubernetes`) | `kubernetes_storage_class_v1.gp3` · `kubernetes_annotations.gp2_not_default` | StorageClass `gp3` (default, `ebs.csi.aws.com`, `WaitForFirstConsumer`, `Delete`, criptografada, expansível) · gp2 sem default · ⚠️ os EBS dos PVCs **não** estão no state | 2 |
-| **Total (dev)** | | | **63** (no código) |
+| **AWS Load Balancer Controller** (`eks_alb_controller.tofu`, provider `helm`) | `aws_iam_policy.alb_controller` · `aws_iam_role.alb_controller` · `aws_iam_role_policy_attachment.alb_controller` · `helm_release.alb_controller` | Chart `aws-load-balancer-controller` 3.6.2 (`eks-charts`) no `kube-system`, 2 réplicas · role `development-algadelivery-alb-controller-role` (SA `kube-system:aws-load-balancer-controller`) · policy `AWSLoadBalancerControllerIAMPolicy` do `policy/iam_policy.json` · ⚠️ ALB/NLB criados pelo controller **não** estão no state | 4 |
+| **Total (dev)** | | | **67** (no código) |
 
 `module.rancher` está comentado em `ec2.tofu`.
 
@@ -251,7 +257,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 2. ⚠️ **Esquecer o `-var-file`:** valem os defaults (development). O backend acusa a troca de ambiente, mas valores que só existem no `.tfvars` somem do plan ([doc 29](29-ambientes-com-tfvars.md#1-esquecer-o--var-file)).
 3. ✅ ~~Envs divergentes~~: código único na raiz; rancher comentado corrigido (`./modules/ec2`, `instance_type` e key pair no lugar certo).
 4. Commitar a reorganização (`envs/` apagado + `.tofu` na raiz + `example.tfvars` + docs 29–31).
-4a. 🟠 **EKS** ([doc 30](30-eks.md), [doc 32](32-eks-node-group.md)): ✅ ~~sem nodes~~ (node group); ✅ ~~role com nome fixo~~; ✅ ~~dev com apply parcial~~ (limpo com `import` + destroy, [doc 33](33-eks-addons.md#o-desfecho-destroy-órfãos-e-import-com-blocos)); `provider "kubernetes"` lendo o cluster do mesmo root (quebra import/plan sem cluster); CSI: policy attachment fora do `-target` e add-on sem esperar nodes, versão `v1.67.2` (padrão `v1.69.0`), `gp2_not_default` pode falhar se a gp2 não existir, **EBS de PVCs ficam órfãos** se o cluster for destruído antes (doc 34); `coredns` sem dependência do node group; `vpc-cni` em build antiga; `example.tfvars` com 3 variáveis não declaradas; label `environment = development` também no prod; descrição do `ami_type` cita AL2; SPOT com um tipo só; fora de módulo (quebra o padrão dos outros); API pública para `0.0.0.0/0`; admin = só quem rodou o apply; `bootstrap_cluster_creator_admin_permissions` recria o cluster se mudar.
+4a. 🟠 **EKS** ([doc 30](30-eks.md), [doc 32](32-eks-node-group.md)): ✅ ~~sem nodes~~ (node group); ✅ ~~role com nome fixo~~; ✅ ~~dev com apply parcial~~ (limpo com `import` + destroy, [doc 33](33-eks-addons.md#o-desfecho-destroy-órfãos-e-import-com-blocos)); `provider "kubernetes"` lendo o cluster do mesmo root (quebra import/plan sem cluster); CSI: policy attachment fora do `-target` e add-on sem esperar nodes, versão `v1.67.2` (padrão `v1.69.0`), `gp2_not_default` pode falhar se a gp2 não existir, **EBS de PVCs ficam órfãos** se o cluster for destruído antes (doc 34); `coredns` sem dependência do node group; `vpc-cni` em build antiga; `example.tfvars` com 3 variáveis não declaradas; label `environment = development` também no prod; descrição do `ami_type` cita AL2; SPOT com um tipo só; fora de módulo (quebra o padrão dos outros); API pública para `0.0.0.0/0`; admin = só quem rodou o apply; `bootstrap_cluster_creator_admin_permissions` recria o cluster se mudar. **LBC** ([doc 37](37-aws-load-balancer-controller-helm.md)): subnets sem `kubernetes.io/role/elb`/`internal-elb` (Ingress não acha subnet); `helm_release` sem esperar o node group; ALB/SGs `k8s-*` órfãos se destruir com Ingress vivo; webhook de Services; `policyName` fixo (colide entre ambientes).
 5. Módulo `ec2`: `associate_public_ip_address = true` fixo; `key_name` via variável + `depends_on`; inputs sem `description`. ✅ AMI nova não recria mais (`ignore_changes = [ami]`).
 5a. ✅ ~~`prevent_destroy` bloqueando o destroy~~: hoje está `false` no módulo (o dev foi destruído). Para proteger só o prod, use uma variável ([doc 25](25-lifecycle.md#prevent_destroy-por-ambiente-com-variável)).
 5c. ⚠️ **RDS backup/manutenção:** janelas em **UTC** (backup 02–03 UTC = 23–00h Brasília); os **defaults do módulo se sobrepõem** (backup 03–04 dentro de Mon 02–04); `db_backup_retention_period` como `string`; dev e prod com os mesmos valores; com `skip_final_snapshot = true` os backups somem no destroy ([doc 26](26-modulo-rds.md#passo-4b-backup-automático-e-janela-de-manutenção)).
@@ -267,6 +273,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Data | Mudança |
 |------|---------|
 | 2026-12-02 | **Código de volta à raiz** com `dev.tfvars`/`prod.tfvars` (`envs/` removido, mesma key de state) · **EKS** (`eks.tofu`: cluster 1.37 nas subnets cluster, IAM role, SG 443, log group 7 dias) · aplicado com `-target` (VPC + EKS), testado e destruído |
+| 2026-12-08 | **AWS Load Balancer Controller** via provider `helm` 3.3.0 (`helm_release` do chart 3.6.2, role IRSA reaproveitando o OIDC, policy oficial do JSON) · não aplicado · subnets sem as tags `kubernetes.io/role/elb` (doc 37) |
 | 2026-12-06 | **Metrics Server** (`aws_eks_addon.main["metrics-server"]`, `v0.9.1-eksbuild.2`, community, sem IRSA) · node group `t3.medium` SPOT → `c7i-flex.large` ON_DEMAND (Free Plan) · EKS aplicado, provado (`kubectl top`, HPA 2→4) e destruído (doc 36) |
 | 2026-12-06 | **Helm chart** `k8s/helm/postgres` (Secret + Service headless + StatefulSet com PVC gp3) · fora do OpenTofu, não instalado · `template/` → `templates/` (antes renderizava zero manifestos) |
 | 2026-12-05 | **EBS CSI driver** (add-on + OIDC provider + role IRSA + `AmazonEBSCSIDriverPolicyV2`) · provider `kubernetes` · StorageClass `gp3` default · `k8s/pvc-demo.yaml` · plan 47 to add (não aplicado) |

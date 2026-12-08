@@ -486,3 +486,25 @@ variable "eks_addon_csi_driver" {
     iam_policy_arn = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
   }
 }
+
+variable "alb_controller" {
+  description = "Configuration for the AWS Load Balancer Controller"
+  type = object({
+    name           = string
+    serviceaccount = string
+    repository     = string
+    chart          = string
+    chart_version  = string
+    namespace      = string
+    policyName     = string
+  })
+  default = {
+    name           = "aws-load-balancer-controller"
+    serviceaccount = "aws-load-balancer-controller"
+    repository     = "https://aws.github.io/eks-charts"
+    chart          = "aws-load-balancer-controller"
+    chart_version  = "3.6.2"
+    namespace      = "kube-system"
+    policyName     = "AWSLoadBalancerControllerIAMPolicy"
+  }
+}

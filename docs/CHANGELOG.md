@@ -2,6 +2,19 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-08 (AWS Load Balancer Controller via provider helm)
+
+**Código**
+- `providers.tofu`: `hashicorp/helm` **3.3.0** + `provider "helm" { kubernetes = { host, cluster_ca_certificate, token } }` (sintaxe 3.x, a mesma conexão do provider kubernetes).
+- Novo `eks_alb_controller.tofu`: `aws_iam_policy.alb_controller` (`file("policy/iam_policy.json")`), `aws_iam_role.alb_controller` (IRSA no SA `kube-system:aws-load-balancer-controller`, reaproveitando o OIDC do doc 34), attachment e `helm_release.alb_controller` (chart `eks/aws-load-balancer-controller` 3.6.2, values com `clusterName`, `region`, `vpcId` e o SA anotado com a role).
+- Novo `policy/iam_policy.json` (16 statements, 80 ações): idêntico ao upstream `v3.6.2`. `variables.tofu`: `alb_controller` (object).
+- `fmt` ✅, `validate` ✅, `helm template` local ✅ (SA anotado, IngressClass `alb`, 2 réplicas, 7 CRDs). Não aplicado. O mais novo é o 3.7.1.
+- ⚠️ Subnets sem as tags `kubernetes.io/role/elb`/`internal-elb`; `helm_release` sem esperar o node group; ALB órfão no destroy; webhook de Services; `policyName` fixo.
+
+**Docs**
+- Novo `37-aws-load-balancer-controller-helm.md`: ClusterIP x NodePort x LoadBalancer x Ingress, o que o LBC faz, Helm x add-on, provider helm (atributo `kubernetes = {}` do 3.x), policy por arquivo, IRSA reaproveitando o OIDC, `helm_release` x CLI, `yamlencode` x `set`, o que o chart cria, ordem de criação, Ingress de exemplo e anotações, custos, 8 pontos de atenção e pegadinhas.
+- `31` (seção LBC), `35` (Helm pelo OpenTofu), `10`, README, `ARQUITETURA` (LBC no diagrama, 67 recursos, pendência 4a, histórico).
+
 ## 2026-12-06 (desafio: EKS add-on Metrics Server)
 
 **Código**

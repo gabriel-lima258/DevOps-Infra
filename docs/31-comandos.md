@@ -308,6 +308,31 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## AWS Load Balancer Controller (doc 37)
+
+```bash
+# chart e versões disponíveis
+helm show chart aws-load-balancer-controller --repo https://aws.github.io/eks-charts --version 3.6.2
+helm template aws-load-balancer-controller aws-load-balancer-controller \
+  --repo https://aws.github.io/eks-charts --version 3.6.2 -n kube-system -f values.yaml   # o que o chart cria
+
+# no cluster
+helm list -n kube-system
+kubectl get deploy -n kube-system aws-load-balancer-controller
+kubectl get ingressclass
+kubectl logs -n kube-system deploy/aws-load-balancer-controller | tail
+kubectl get ingress -A                                  # ADDRESS = DNS do ALB
+kubectl describe ingress whoami                         # eventos (ex.: couldn't auto-discover subnets)
+
+# na AWS
+aws elbv2 describe-load-balancers --query 'LoadBalancers[].[LoadBalancerName,State.Code,Scheme,DNSName]' --output table
+aws ec2 describe-subnets --filters Name=tag:kubernetes.io/role/elb,Values=1 --query 'Subnets[].SubnetId'
+
+# ANTES do tofu destroy: o LBC apaga os ALB/NLB que criou
+kubectl delete ingress --all -A
+kubectl get svc -A --field-selector spec.type=LoadBalancer
+```
+
 ## Metrics Server e HPA (doc 36)
 
 ```bash

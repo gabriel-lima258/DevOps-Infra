@@ -323,6 +323,10 @@ O chart se chama `postgres-aw`, mas a pasta é `postgres`. Funciona, mas confund
 
 A versão instalada é a **v4.3.2**. Os comandos deste doc são iguais no Helm 3; muitos tutoriais e charts públicos ainda falam do 3.
 
+## Helm pelo OpenTofu
+
+Tudo o que este doc faz com o `helm` na linha de comando também pode ser feito pelo **provider `helm`** do OpenTofu: `helm_release` = `install`/`upgrade`, `values = [yamlencode(...)]` = `-f`. Foi assim que o AWS Load Balancer Controller entrou no projeto: [doc 37](37-aws-load-balancer-controller-helm.md).
+
 ## Pegadinhas
 
 - **`templates/` no plural**: com outro nome, o chart instala **nada** e não dá erro.
