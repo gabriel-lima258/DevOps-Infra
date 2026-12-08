@@ -308,6 +308,19 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## Migrar recursos para um módulo (doc 40)
+
+```bash
+tofu state pull > backup.tfstate                      # backup ANTES de mexer
+tofu state list | grep -vE '^(module\.|data\.)'      # o que ainda está na raiz
+tofu state mv aws_eks_addon.main module.eks.aws_eks_addon.main   # for_each inteiro, sem a chave
+tofu plan -var-file=dev.tfvars -target=module.eks -target=module.acm   # tem que dar "No changes"
+tofu state push -force backup.tfstate                 # desfaz (só antes de qualquer apply)
+
+# alternativa declarativa: bloco moved { from = ... to = ... } e o plan mostra "has moved to"
+tofu output -raw acm_certificate_arn                  # ARN para o Ingress HTTPS
+```
+
 ## ACM e Cloudflare (doc 39)
 
 ```bash

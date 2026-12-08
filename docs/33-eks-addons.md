@@ -1,5 +1,7 @@
 # 33. EKS Add-ons: rede, Services e DNS do cluster
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/eks/`; na raiz fica só a chamada `module "eks"` e os endereços ganharam o prefixo `module.eks.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Control plane: [30-eks.md](30-eks.md) · Nodes: [32-eks-node-group.md](32-eks-node-group.md) · Tipos (`optional`): [06-variaveis.md](06-variaveis.md) · Loops: [13-loops-for-each-e-for.md](13-loops-for-each-e-for.md) · `moved`: [21-modules.md](21-modules.md) · Comandos: [31-comandos.md](31-comandos.md#eks-add-ons-doc-33)
 
 > Os add-ons **não têm custo próprio**: rodam como pods nos seus nodes e gastam um pouco da CPU e da memória deles.

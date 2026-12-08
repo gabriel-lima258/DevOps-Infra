@@ -23,5 +23,5 @@ data "aws_ami" "ubuntu" {
 }
 
 data "aws_eks_cluster_auth" "main" {
-  name = aws_eks_cluster.main.name
+  name = module.eks.cluster_name
 }

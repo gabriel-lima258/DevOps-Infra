@@ -2,6 +2,18 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-08 (desafio: modularizar EKS e ACM)
+
+**Código**
+- Novo `modules/eks/` (`versions`, `locals`, `main`, `node_group`, `addons`, `storage_class`, `alb_controller`, `policy/iam_policy.json`, `variables` com 27 entradas sem default, `outputs` com 13 saídas).
+- Novo `modules/acm/` (`versions` com `cloudflare/cloudflare`, `main`, `variables`, `outputs` com `certificate_arn` validado).
+- Raiz: `eks.tofu` e `acm.tofu` só com `module "eks"`/`module "acm"`; removidos `eks_nodegroup`, `eks_addons`, `eks_storage_class`, `eks_alb_controller` e `policy/`; `local.tofu` sem os locals do EKS; `data.aws_eks_cluster_auth` e providers kubernetes/helm leem `module.eks.*`; outputs novos `eks_oidc_provider_arn`, `eks_node_group_role_arn`, `eks_alb_controller_role_arn`, `acm_certificate_arn`. `tofu fmt` também nos tfvars.
+- Prova: plans antes × depois comparados por script → `valores diferentes: []` (a única diferença de lista é o attachment da role do CSI, que o `-target` antigo não puxava). `fmt` ✅, `validate` ✅. Caminho A (state vazio), nada aplicado.
+
+**Docs**
+- Novo `40-modulos-eks-acm.md`: antes × depois, entradas/saídas, `path.module`, provider fora do `hashicorp/`, tabela de endereços, a prova, caminho B com `state mv` (não executado), extra `moved` × `state mv`, pendências não corrigidas de propósito.
+- `31` (migração de state), `10`, README, `ARQUITETURA` (endereços `module.eks.*`/`module.acm.*`, histórico); avisos no topo dos docs 30, 32–34, 36, 37 e 39.
+
 ## 2026-12-08 (certificado ACM via Cloudflare + listener HTTPS)
 
 **Código**

@@ -1,5 +1,7 @@
 # 37. AWS Load Balancer Controller (instalado pelo provider `helm`)
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/eks/`; na raiz fica só a chamada `module "eks"` e os endereços ganharam o prefixo `module.eks.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · IRSA e OIDC: [34-eks-ebs-csi-driver.md](34-eks-ebs-csi-driver.md) · Helm (chart, values, release): [35-helm-chart-values-release.md](35-helm-chart-values-release.md) · Add-ons: [33-eks-addons.md](33-eks-addons.md) · Subnets: [15-subnets-privadas-e-nat-gateway.md](15-subnets-privadas-e-nat-gateway.md) · Comandos: [31-comandos.md](31-comandos.md#aws-load-balancer-controller-doc-37)
 
 > 💲 O controller é grátis (dois pods no cluster). Quem cobra é o que **ele cria**: cada **ALB** custa ~US$ 0,0225/h + uso (LCU), **~US$ 16/mês parado**. E esses ALBs **não estão no state do OpenTofu** (ver [ponto 3](#3-destroy-com-alb-vivo-deixa-órfãos)).

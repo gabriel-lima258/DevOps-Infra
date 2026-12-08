@@ -1,5 +1,7 @@
 # 34. EKS: EBS CSI Driver, IRSA e StorageClass (volumes persistentes)
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/eks/`; na raiz fica só a chamada `module "eks"` e os endereços ganharam o prefixo `module.eks.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Cluster: [30-eks.md](30-eks.md) · Nodes: [32-eks-node-group.md](32-eks-node-group.md) · Add-ons: [33-eks-addons.md](33-eks-addons.md) · Comandos: [31-comandos.md](31-comandos.md#ebs-csi-driver-e-volumes-doc-34)
 
 > 💲 O add-on e o OIDC provider são grátis. Paga-se o **EBS** de cada volume criado (gp3: US$ 0,08/GB-mês). Volumes esquecidos continuam cobrando **depois** do destroy do cluster (ver [ponto 5](#5-ebs-órfãos-no-destroy)).

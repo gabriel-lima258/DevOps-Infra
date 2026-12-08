@@ -1,5 +1,7 @@
 # 39. Certificado ACM validado no Cloudflare + listener HTTPS no ALB
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/acm/`; na raiz fica só a chamada `module "acm"` e os endereços ganharam o prefixo `module.acm.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Ingress e Cloudflare: [38-ingress-host-path-cloudflare.md](38-ingress-host-path-cloudflare.md) · LBC: [37-aws-load-balancer-controller-helm.md](37-aws-load-balancer-controller-helm.md) · Comandos: [31-comandos.md](31-comandos.md#acm-e-cloudflare-doc-39)
 
 > 💲 Certificado **público** do ACM: **grátis**, com renovação automática. O listener 443 também não custa nada a mais: quem cobra é o ALB (~US$ 16/mês, doc 38).

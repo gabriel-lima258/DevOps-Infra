@@ -1,5 +1,7 @@
 # 36. Desafio: EKS add-on Metrics Server (métricas para o HPA)
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/eks/`; na raiz fica só a chamada `module "eks"` e os endereços ganharam o prefixo `module.eks.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Add-ons: [33-eks-addons.md](33-eks-addons.md) · CSI e IRSA: [34-eks-ebs-csi-driver.md](34-eks-ebs-csi-driver.md) · Nodes: [32-eks-node-group.md](32-eks-node-group.md) · Comandos: [31-comandos.md](31-comandos.md#metrics-server-e-hpa-doc-36)
 
 > 💲 O add-on é grátis: roda como um pod pequeno nos seus nodes. O teste deste doc subiu a stack EKS (18:00–18:45 UTC, em 2026-12-06) e destruiu tudo no fim. Na conta **Free Plan**, o node group precisou de `c7i-flex.large` ([ver abaixo](#️-bloqueio-encontrado-conta-no-free-plan)).

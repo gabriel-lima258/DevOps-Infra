@@ -145,25 +145,45 @@ output "security_group_msk_id" {
 
 output "eks_cluster_name" {
   description = "The name of the EKS cluster"
-  value       = aws_eks_cluster.main.name
+  value       = module.eks.cluster_name
 }
 
 output "eks_cluster_arn" {
   description = "The ARN of the EKS cluster"
-  value       = aws_eks_cluster.main.arn
+  value       = module.eks.cluster_arn
 }
 
 output "eks_cluster_endpoint" {
   description = "The Kubernetes API endpoint of the EKS cluster"
-  value       = aws_eks_cluster.main.endpoint
+  value       = module.eks.cluster_endpoint
 }
 
 output "eks_cluster_version" {
   description = "The Kubernetes version of the EKS cluster"
-  value       = aws_eks_cluster.main.version
+  value       = module.eks.cluster_version
 }
 
 output "security_group_eks_id" {
   description = "The ID of the additional EKS cluster security group"
-  value       = aws_security_group.cluster.id
+  value       = module.eks.security_group_id
+}
+
+output "eks_oidc_provider_arn" {
+  description = "ARN of the IAM OIDC provider of the EKS cluster"
+  value       = module.eks.oidc_provider_arn
+}
+
+output "eks_node_group_role_arn" {
+  description = "ARN of the EKS node group IAM role"
+  value       = module.eks.node_group_role_arn
+}
+
+output "eks_alb_controller_role_arn" {
+  description = "ARN of the IRSA role of the AWS Load Balancer Controller"
+  value       = module.eks.alb_controller_role_arn
+}
+
+output "acm_certificate_arn" {
+  description = "ARN of the validated ACM certificate (alb.ingress.kubernetes.io/certificate-arn)"
+  value       = module.acm.certificate_arn
 }

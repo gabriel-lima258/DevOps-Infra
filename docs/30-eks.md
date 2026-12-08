@@ -1,5 +1,7 @@
 # 30. EKS: o cluster Kubernetes (control plane)
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/eks/`; na raiz fica só a chamada `module "eks"` e os endereços ganharam o prefixo `module.eks.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Subnets cluster: [15-subnets-privadas-e-nat-gateway.md](15-subnets-privadas-e-nat-gateway.md) · Ambientes: [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md) · Comandos: [31-comandos.md](31-comandos.md#eks-doc-30)
 
 > 💲 O cluster custa **US$ 0,10/h (~US$ 73/mês)** só por existir, mesmo sem nenhuma aplicação. Suba, teste e destrua no mesmo dia (ver [custos](#custos)).

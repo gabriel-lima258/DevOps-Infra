@@ -1,5 +1,7 @@
 # 32. EKS: o managed node group (onde os pods rodam)
 
+> 📦 **Atualização (doc 40):** este código agora vive em `modules/eks/`; na raiz fica só a chamada `module "eks"` e os endereços ganharam o prefixo `module.eks.`. Ver [40-modulos-eks-acm.md](40-modulos-eks-acm.md).
+
 Visão geral: [ARQUITETURA.md](ARQUITETURA.md) · Control plane: [30-eks.md](30-eks.md) · Loops: [13-loops-for-each-e-for.md](13-loops-for-each-e-for.md) · Lifecycle: [25-lifecycle.md](25-lifecycle.md) · Comandos: [31-comandos.md](31-comandos.md#eks-node-group-doc-32)
 
 > 💲 Os nodes são **EC2 normais** cobradas por hora, **somadas** aos US$ 0,10/h do cluster e ao NAT. Suba, teste e destrua no mesmo dia (ver [custos](#custos)).

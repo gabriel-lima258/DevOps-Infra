@@ -49,6 +49,7 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 37 | [37-aws-load-balancer-controller-helm.md](37-aws-load-balancer-controller-helm.md) | AWS Load Balancer Controller: ClusterIP x NodePort x LoadBalancer x Ingress, ALB/NLB, por que Helm e não add-on, provider `helm` (`helm_release`, `yamlencode`), policy oficial do JSON, IRSA reaproveitando o OIDC, Ingress de exemplo, tags de subnet, ALB órfão no destroy |
 | 38 | [38-ingress-host-path-cloudflare.md](38-ingress-host-path-cloudflare.md) | Ingress por host e por caminho no ALB (`k8s/apps.yaml`, `ingress-host.yaml`, `ingress-path.yaml`): anotações, IngressGroup, CNAME no Cloudflare, proxy laranja x DNS only, modos SSL, Universal SSL x subdomínio de 2º nível |
 | 39 | [39-acm-https-cloudflare.md](39-acm-https-cloudflare.md) | Certificado ACM `*.dev` validado por DNS no Cloudflare (provider `cloudflare` v5, `for_each` em `domain_validation_options`, `aws_acm_certificate_validation`), listener HTTPS no ALB (`certificate-arn`, `ssl-redirect`), proxy x DNS only, token no `.env` |
+| 40 | [40-modulos-eks-acm.md](40-modulos-eks-acm.md) | Desafio: EKS e ACM viram `modules/eks` e `modules/acm` (variáveis, outputs, `versions.tofu` com `cloudflare/cloudflare`, `path.module`), raiz só compõe; prova por comparação de plans; caminho B com `tofu state mv` e extra com `moved` (documentados) |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -63,13 +64,8 @@ devops/
 ├── providers.tofu         # versões, backend S3 (key por var.environment) e provider aws
 ├── data.tofu · local.tofu · variables.tofu · outputs.tofu
 ├── vpc.tofu · ec2.tofu · rds.tofu · elasticache.tofu · msk.tofu   # chamadas dos módulos
-├── eks.tofu               # EKS: IAM role, SG, log group, cluster (direto na raiz, sem módulo)
-├── eks_addons.tofu        # EKS: add-ons gerenciados (vpc-cni, kube-proxy, coredns) + EBS CSI driver com IRSA (OIDC + role)
-├── eks_storage_class.tofu # Kubernetes: StorageClass gp3 (default) e gp2 sem default (provider kubernetes)
-├── acm.tofu               # certificado ACM + CNAME de validação no Cloudflare + espera do ISSUED
-├── eks_alb_controller.tofu # AWS Load Balancer Controller: policy, role IRSA, helm_release (provider helm)
-├── policy/iam_policy.json # policy oficial do LBC (v3.6.2)
-├── eks_nodegroup.tofu     # EKS: role dos nodes + 3 policies + managed node group (SPOT, Bottlerocket)
+├── eks.tofu               # CHAMA modules/eks (cluster, node group, add-ons, CSI/IRSA, StorageClass, LBC)
+├── acm.tofu               # CHAMA modules/acm (certificado ACM + CNAME de validação no Cloudflare)
 ├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml, apps.yaml, ingress-host.yaml, ingress-path.yaml, ingress-https.yaml) + TUTORIAL.md do Kind
 │   └── helm/postgres/     # Helm chart: Chart.yaml, values.yaml, templates/ (Secret, Service headless, StatefulSet)
 ├── example.tfvars         # modelo versionado dos valores
