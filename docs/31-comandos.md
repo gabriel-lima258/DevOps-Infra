@@ -308,6 +308,18 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## Deploy pelo OpenTofu (doc 42)
+
+```bash
+tofu plan  -var-file=dev.tfvars -target=helm_release.delivery_tracking   # puxa VPC, EKS, ACM, RDS
+tofu apply -var-file=dev.tfvars -target=helm_release.delivery_tracking
+helm list -n delivery-tracking ; kubectl get pods,hpa,ingress -n delivery-tracking
+helm get values delivery-tracking -n delivery-tracking          # values que o OpenTofu passou (a senha aparece!)
+aws secretsmanager get-secret-value --secret-id $(tofu output -raw db_password_secret_arn) --query SecretString --output text
+helm template delivery-tracking k8s/helm/delivery-tracking --set-string database.url=jdbc:postgresql://x:5432/delivery \
+  --set-string database.password=x --set ingress.host=h | grep DB_URL                  # conferir antes do apply
+```
+
 ## Helm delivery-tracking (doc 41)
 
 ```bash

@@ -316,6 +316,10 @@ Depois, `tofu destroy` do ambiente inteiro (o certificado `PENDING_VALIDATION` e
 5. **Senha fixa no `values.yaml` do chart postgres**: continua commitada no chart da 6.09; o override não a usa, mas ela está no Git.
 6. **`postgres-0.postgres` no `database.host`**: aponta para o pod 0 do StatefulSet via Service headless. Funciona com 1 réplica; com réplicas de leitura seria preciso um Service para o primário.
 
+## Próximo passo: pelo OpenTofu
+
+O mesmo chart, instalado por `helm_release` e com o banco no RDS: [doc 42](42-deploy-helm-opentofu.md). Para isso o chart ganhou `database.url` (versão 1.1.0).
+
 ## Pegadinhas
 
 - **`--set` × `--set-string`**: `--set database.password=0123` vira **número** 123 e perde o zero; senha, ARN e anotação sempre com `--set-string`.

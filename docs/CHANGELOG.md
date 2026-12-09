@@ -2,6 +2,16 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-09 (deploy do delivery-tracking pelo OpenTofu)
+
+**Código**
+- Novo `deploy.tofu`: `kubernetes_namespace_v1.delivery_tracking`, `data.aws_secretsmanager_secret_version.db_master` (senha gerenciada do RDS, `jsondecode`), `helm_release.delivery_tracking` (chart local, `database.url` do RDS, `set_sensitive` na senha, certificado do `module.acm`, `wait`, timeout 300). `variables.tofu`: `delivery_tracking_helm_values` (`algaworks/delivery-tracking:1.0.3`).
+- Chart `delivery-tracking` **1.1.0**: `database.url` com prioridade sobre host/port/name. Sem isso, o `url` era ignorado e a app tentaria `postgres-0.postgres` (CrashLoop + timeout do release).
+- `tofu fmt` em `deploy.tofu`/`variables.tofu`; `validate` ✅; `helm template` com os values do deploy ✅; plan `-target=helm_release.delivery_tracking` → 43 to add. Não aplicado (DNS ainda não delegado ao Cloudflare).
+
+**Docs**
+- Novo `42-deploy-helm-opentofu.md`; `31`, `41` (link), README, `ARQUITETURA` (72 recursos, histórico).
+
 ## 2026-12-09 (desafio: Helm chart do delivery-tracking)
 
 **Helm**

@@ -539,3 +539,19 @@ variable "domain_name" {
   type        = string
   default     = ""
 }
+
+variable "delivery_tracking_helm_values" {
+  description = "Additional Helm values for the delivery-tracking chart"
+  type = object({
+    namespace        = string
+    image_repository = string
+    image_tag        = string
+    ingress_host     = string
+  })
+  default = {
+    namespace        = "delivery-tracking"
+    image_repository = "algaworks/delivery-tracking"
+    image_tag        = "1.0.3"
+    ingress_host     = "delivery-tracking.dev.algadelivery.com.br"
+  }
+}

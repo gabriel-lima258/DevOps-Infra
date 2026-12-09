@@ -51,6 +51,7 @@ config:
   SPRING_APPLICATION_JSON: '{"spring":{"cloud":{"discovery":{"client":{"simple":{"instances":{"courier-management":[{"uri":"http://courier-management:80"}]}}}}}}}'
 
 database:
+  url: "jdbc:postgresql://postgres-0.postgres:5432/deliverydb"# JDBC completo; se preenchido, ignora host/port/name
   host: postgres-0.postgres    # pod 0 do StatefulSet + Service headless do chart postgres
   port: 5432
   name: deliverydb

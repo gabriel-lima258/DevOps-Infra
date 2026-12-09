@@ -3,14 +3,14 @@
 > Diagrama vivo: atualizado a cada mudança no código. **Última atualização: 2026-12-05**, com o **EBS CSI driver** (IRSA + StorageClass gp3, doc 34), os **add-ons do EKS** (`eks_addons.tofu`: `vpc-cni`, `kube-proxy`, `coredns`) e o **node group** (`eks_nodegroup.tofu`: nodes SPOT Bottlerocket nas subnets cluster). Antes: EKS control plane e o código de volta à **raiz** com `dev.tfvars`/`prod.tfvars`.
 > O diagrama mostra o ambiente **dev** (`-var-file=dev.tfvars`). O prod é idêntico, com a VPC `172.26.0.0/16` (ver [Ambientes](#ambientes)).
 > State do dev: `s3://algadelivery-tfstate-devops/algadelivery/development/remote.tfstate` · Região: `us-east-1`
-> **Situação:** o dev foi **destruído** (state vazio; na AWS não há VPC, NAT nem EKS do projeto → custo zero). Antes, VPC + EKS foram aplicados com `-target` (24 recursos, cluster em 11m37s), testados com `kubectl` e destruídos (36 recursos, já com as sobras antigas do state). O código descreve **70 recursos** (3 do ACM/Cloudflare + 4 do AWS Load Balancer Controller + 29 `module.vpc` + 6 `module.bastion` + 4 `module.database` + 2 `module.elasticache` + 2 `module.msk` + 5 EKS + 5 node group + 4 add-ons + 4 CSI/IRSA + 2 Kubernetes). Último teste: 2026-12-06, EKS aplicado com `-target` (47 recursos), metrics-server provado, **47 destroyed**.
+> **Situação:** o dev foi **destruído** (state vazio; na AWS não há VPC, NAT nem EKS do projeto → custo zero). Antes, VPC + EKS foram aplicados com `-target` (24 recursos, cluster em 11m37s), testados com `kubectl` e destruídos (36 recursos, já com as sobras antigas do state). O código descreve **72 recursos** (2 do deploy da aplicação + 3 do ACM/Cloudflare + 4 do AWS Load Balancer Controller + 29 `module.vpc` + 6 `module.bastion` + 4 `module.database` + 2 `module.elasticache` + 2 `module.msk` + 5 EKS + 5 node group + 4 add-ons + 4 CSI/IRSA + 2 Kubernetes). Último teste: 2026-12-06, EKS aplicado com `-target` (47 recursos), metrics-server provado, **47 destroyed**.
 > 💤 **2026-12-05:** depois de um apply parcial do EKS (sem `-target=module.vpc`), o dev foi **destruído**. 10 recursos da VPC estavam fora do state (`DependencyViolation`); foram trazidos com blocos `import` e apagados (11 destroyed). State vazio, nada do projeto na AWS, custo zero ([doc 33](33-eks-addons.md#o-desfecho-destroy-órfãos-e-import-com-blocos)). Prod: nunca aplicado.
 
 ## Ambientes
 
 | Ambiente | Valores | State (S3) | VPC | Status |
 |----------|---------|------------|-----|--------|
-| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` · `development-algadelivery-vpc` | 💤 destruído em 2026-12-05 (state vazio, custo zero), depois do apply parcial do EKS (doc 33) · 2026-12-06: EKS + metrics-server aplicado, testado e destruído (doc 36) · código: 70 recursos |
+| development | `dev.tfvars` | `algadelivery/development/remote.tfstate` | `172.25.0.0/16` · `development-algadelivery-vpc` | 💤 destruído em 2026-12-05 (state vazio, custo zero), depois do apply parcial do EKS (doc 33) · 2026-12-06: EKS + metrics-server aplicado, testado e destruído (doc 36) · código: 72 recursos |
 | production | `prod.tfvars` | `algadelivery/production/remote.tfstate` | `172.26.0.0/16` · `production-algadelivery-vpc` | ⏸️ nunca aplicado (`tofu init -reconfigure -var-file=prod.tfvars`) |
 
 Um só código na raiz (`*.tofu`) + os módulos (`modules/vpc`, `ec2`, `rds`, `elasticache`, `msk`). O `-var-file` escolhe os valores **e** o state. Os CIDRs não se sobrepõem. Detalhes em [29-ambientes-com-tfvars.md](29-ambientes-com-tfvars.md) (a fase `envs/` está no [24](24-multiplos-ambientes.md)).
@@ -212,7 +212,8 @@ flowchart TB
 | **Kubernetes** (`modules/eks`) | `module.eks.kubernetes_storage_class_v1.gp3` · `module.eks.kubernetes_annotations.gp2_not_default` | StorageClass `gp3` (default, `ebs.csi.aws.com`, `WaitForFirstConsumer`, `Delete`, criptografada, expansível) · gp2 sem default · ⚠️ os EBS dos PVCs **não** estão no state | 2 |
 | **AWS Load Balancer Controller** (`modules/eks`) | `module.eks.aws_iam_policy.alb_controller` · `module.eks.aws_iam_role.alb_controller` · `module.eks.aws_iam_role_policy_attachment.alb_controller` · `module.eks.helm_release.alb_controller` | Chart `aws-load-balancer-controller` 3.6.2 (`eks-charts`) no `kube-system`, 2 réplicas · role `development-algadelivery-alb-controller-role` (SA `kube-system:aws-load-balancer-controller`) · policy `AWSLoadBalancerControllerIAMPolicy` do `policy/iam_policy.json` · ⚠️ ALB/NLB criados pelo controller **não** estão no state | 4 |
 | **Certificado HTTPS** (`modules/acm`, providers aws + `cloudflare` 5.29.0) | `module.acm.aws_acm_certificate.main` · `module.acm.cloudflare_dns_record.validation["*.dev.algadelivery.com.br"]` · `module.acm.aws_acm_certificate_validation.main` | `*.dev.algadelivery.com.br`, validação DNS (CNAME na zona do Cloudflare, DNS only) · usado pelo listener 443 do ALB via `certificate-arn` | 3 |
-| **Total (dev)** | | | **70** (no código) |
+| **Deploy da aplicação** (`deploy.tofu`, providers kubernetes + helm) | `kubernetes_namespace_v1.delivery_tracking` · `helm_release.delivery_tracking` (+ `data.aws_secretsmanager_secret_version.db_master`) | Chart local `k8s/helm/delivery-tracking` 1.1.0, imagem `algaworks/delivery-tracking:1.0.3`, namespace `delivery-tracking`, `DB_URL` = endpoint do RDS, senha do Secrets Manager via `set_sensitive` | 2 |
+| **Total (dev)** | | | **72** (no código) |
 
 `module.rancher` está comentado em `ec2.tofu`.
 
@@ -276,6 +277,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Data | Mudança |
 |------|---------|
 | 2026-12-02 | **Código de volta à raiz** com `dev.tfvars`/`prod.tfvars` (`envs/` removido, mesma key de state) · **EKS** (`eks.tofu`: cluster 1.37 nas subnets cluster, IAM role, SG 443, log group 7 dias) · aplicado com `-target` (VPC + EKS), testado e destruído |
+| 2026-12-09 | **Deploy pelo OpenTofu** (`deploy.tofu`): `helm_release` do chart local + namespace + senha do RDS via Secrets Manager; chart 1.1.0 com `database.url` (correção); não aplicado (doc 42) |
 | 2026-12-09 | **Helm chart do delivery-tracking** (`k8s/helm/delivery-tracking`) + override do Postgres (`values-eks.yaml`): instalado no EKS (namespace `algadelivery`), health UP, Flyway no `deliverydb`, HPA 3%/80%, upgrade/rollback; HTTPS pendente (nameservers de `ffadv.net.br` ainda no registro.br); ambiente destruído (doc 41) |
 | 2026-12-08 | **Modularização**: EKS → `modules/eks` (24 recursos + 1 data), ACM → `modules/acm` (3); raiz só com `eks.tofu`/`acm.tofu`; providers kubernetes/helm leem `module.eks.*`; mesmos nomes/tags/chaves (comparação de plans) · caminho A, nada aplicado (doc 40) |
 | 2026-12-08 | **ACM** `*.dev.algadelivery.com.br` validado no **Cloudflare** pelo OpenTofu (provider `cloudflare` 5.29.0) + Ingress com listener **HTTPS** e redirect · não aplicado (doc 39) |

@@ -4,6 +4,6 @@ description: Microsserviço delivery-tracking do AlgaDelivery (Spring Boot + Pos
 type: application
 # Versao do CHART. Mudou um template? Suba esta versao: e por ela que o
 # helm_release percebe que o chart local mudou.
-version: 1.0.0
+version: 1.1.0
 # Versao da APLICACAO empacotada (informativa; a imagem vem de image.tag).
 appVersion: "1.2.0"
