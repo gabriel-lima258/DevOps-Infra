@@ -1,0 +1,9 @@
+# Override do ambiente dev (EKS). Senha e ARN do certificado NÃO ficam aqui:
+#   --set-string database.password=...  --set-string ingress.certificateArn=$(tofu output -raw acm_certificate_arn)
+ingress:
+  host: delivery-tracking.dev.algadelivery.com.br
+  annotations:
+    # As subnets públicas ainda não têm a tag kubernetes.io/role/elb (doc 37,
+    # ponto 1): sem ela, o LBC não acha onde criar o ALB. Até a tag entrar no
+    # modules/vpc, as subnets vão explícitas (IDs de: tofu output subnet_public_ids).
+    alb.ingress.kubernetes.io/subnets: "SUBNET_IDS_AQUI"

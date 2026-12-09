@@ -1,0 +1,83 @@
+# Estrutura e padrões seguros. O que é de AMBIENTE (host, subnets, ARN do
+# certificado, senha) entra por override: -f values-dev.yaml e --set-string.
+
+image:
+  repository: gabriel58221/delivery-tracking   # publicada pelo pipeline (GitLab CI)
+  tag: ""                                      # vazio = appVersion do Chart.yaml
+  pullPolicy: IfNotPresent
+
+# A porta do container vem SÓ daqui: SERVER_PORT, containerPort e probes leem
+# este valor; Service e Ingress apontam para a porta NOMEADA "http".
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 80
+
+javaToolOptions: "-XX:MaxRAMPercentage=75.0"
+
+resources:
+  requests:
+    cpu: 250m          # base do percentual do HPA
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+probes:
+  startup:
+    path: /actuator/health/liveness
+    periodSeconds: 5
+    failureThreshold: 30
+  liveness:
+    path: /actuator/health/liveness
+    periodSeconds: 10
+    failureThreshold: 3
+    timeoutSeconds: 3
+  readiness:
+    path: /actuator/health/readiness
+    periodSeconds: 5
+    failureThreshold: 2
+    timeoutSeconds: 2
+
+# Vira o ConfigMap (cada chave = uma variável de ambiente; tudo string).
+config:
+  EUREKA_CLIENT_ENABLED: "false"
+  # Sem Kafka no EKS: o KafkaAdmin não tenta criar tópicos no boot
+  # (spring.kafka.admin.auto-create -> SPRING_KAFKA_ADMIN_AUTOCREATE).
+  SPRING_KAFKA_ADMIN_AUTOCREATE: "false"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka-0.kafka:9092"
+  # Eureka desligado: instância estática do courier-management (ver 5.22).
+  SPRING_APPLICATION_JSON: '{"spring":{"cloud":{"discovery":{"client":{"simple":{"instances":{"courier-management":[{"uri":"http://courier-management:80"}]}}}}}}}'
+
+database:
+  host: postgres-0.postgres    # pod 0 do StatefulSet + Service headless do chart postgres
+  port: 5432
+  name: deliverydb
+  username: postgres
+  password: ""                 # SEM padrão: o template exige (required)
+
+ingress:
+  enabled: true
+  className: alb
+  host: "delivery-tracking.dev.ffadv.net.br "                     # ex.: delivery-tracking.dev.<dominio>
+  groupName: algadelivery      # junta no mesmo ALB dos outros Ingress
+  certificateArn: ""           # vazio = o LBC descobre o certificado pelo host
+  healthcheckPath: /actuator/health/readiness
+  annotations: 
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    # Mesmo group.name dos outros Ingress: todos no MESMO ALB.
+    alb.ingress.kubernetes.io/group.name: algadelivery
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+    # alb.ingress.kubernetes.io/certificate-arn: vem do OpenTofu (module.acm)
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 80
+
+replicaCount: 2                # só vale com autoscaling.enabled=false

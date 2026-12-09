@@ -2,6 +2,18 @@
 
 Registro do que mudou no código e quais docs foram atualizados. Mais recente no topo.
 
+## 2026-12-09 (desafio: Helm chart do delivery-tracking)
+
+**Helm**
+- Novo `k8s/helm/delivery-tracking/` (Chart 1.0.0, app 1.2.0, imagem `gabriel58221/delivery-tracking`): porta num lugar só (`containerPort` + porta nomeada `http`), `required` na senha e no host, ConfigMap por `range` + `quote`, Deployment sem `replicas` com HPA, `checksum/config` e `checksum/secret`, Ingress `delivery-tracking` no `group.name: algadelivery`, `SPRING_KAFKA_ADMIN_AUTOCREATE=false`. `values-dev.yaml` com host e subnets.
+- Novo `k8s/helm/postgres/values-eks.yaml`: imagem `postgres:17.5` (a do chart, `algadelivery:v1.0.0`, não existe), sem mudar o chart.
+- Ao vivo no EKS: `helm list` com as 2 releases deployed, `/actuator/health` UP (de dentro do cluster), Flyway v1 no `deliverydb`, HPA `3%/80%`, upgrade `minReplicas` + rollback sem restart (e a lição do label `helm.sh/chart` no pod template). Limpeza com PVC e namespace removidos, `tofu destroy`.
+- ⏸️ HTTPS pelo ALB não provado: a zona `ffadv.net.br` está no Cloudflare, mas a delegação no registro.br não publicou a tempo; o ACM ficou em `PENDING_VALIDATION`.
+- Incidente: o primeiro apply falhou com `Unauthorized` na StorageClass (token do provider kubernetes expirou durante a criação do cluster); resolvido reaplicando.
+
+**Docs**
+- Novo `41-helm-chart-delivery-tracking.md`; `31` (seção Helm delivery-tracking), `35` (link), README, `ARQUITETURA` (histórico).
+
 ## 2026-12-08 (desafio: modularizar EKS e ACM)
 
 **Código**

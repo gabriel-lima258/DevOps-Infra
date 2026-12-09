@@ -50,6 +50,7 @@ Como tudo se conecta hoje: VPC, subnets, gateways e o que ainda falta. Atualizad
 | 38 | [38-ingress-host-path-cloudflare.md](38-ingress-host-path-cloudflare.md) | Ingress por host e por caminho no ALB (`k8s/apps.yaml`, `ingress-host.yaml`, `ingress-path.yaml`): anotações, IngressGroup, CNAME no Cloudflare, proxy laranja x DNS only, modos SSL, Universal SSL x subdomínio de 2º nível |
 | 39 | [39-acm-https-cloudflare.md](39-acm-https-cloudflare.md) | Certificado ACM `*.dev` validado por DNS no Cloudflare (provider `cloudflare` v5, `for_each` em `domain_validation_options`, `aws_acm_certificate_validation`), listener HTTPS no ALB (`certificate-arn`, `ssl-redirect`), proxy x DNS only, token no `.env` |
 | 40 | [40-modulos-eks-acm.md](40-modulos-eks-acm.md) | Desafio: EKS e ACM viram `modules/eks` e `modules/acm` (variáveis, outputs, `versions.tofu` com `cloudflare/cloudflare`, `path.module`), raiz só compõe; prova por comparação de plans; caminho B com `tofu state mv` e extra com `moved` (documentados) |
+| 41 | [41-helm-chart-delivery-tracking.md](41-helm-chart-delivery-tracking.md) | Desafio: os 6 manifestos do delivery-tracking viram chart (porta num lugar só, `required`, `range`/`quote`, sem `replicas` com HPA, `checksum/config`), Postgres da 6.09 com override de imagem, prova no EKS, upgrade/rollback e limpeza de PVC |
 | 📘 | [types_expression.md](types_expression.md) | Material de apoio (aula 04.04): tipos de coleção e for expressions, com exercícios |
 | — | [CHANGELOG.md](CHANGELOG.md) | Diário de estudo: o que mudou e quando |
 
@@ -67,7 +68,8 @@ devops/
 ├── eks.tofu               # CHAMA modules/eks (cluster, node group, add-ons, CSI/IRSA, StorageClass, LBC)
 ├── acm.tofu               # CHAMA modules/acm (certificado ACM + CNAME de validação no Cloudflare)
 ├── k8s/                   # manifestos Kubernetes (whoami.yaml, pvc-demo.yaml, apps.yaml, ingress-host.yaml, ingress-path.yaml, ingress-https.yaml) + TUTORIAL.md do Kind
-│   └── helm/postgres/     # Helm chart: Chart.yaml, values.yaml, templates/ (Secret, Service headless, StatefulSet)
+│   ├── helm/postgres/     # Helm chart: Chart.yaml, values.yaml, templates/ (Secret, Service headless, StatefulSet) + values-eks.yaml (override)
+│   └── helm/delivery-tracking/ # Helm chart do microsserviço (doc 41) + values-dev.yaml
 ├── example.tfvars         # modelo versionado dos valores
 ├── dev.tfvars · prod.tfvars   # valores de cada ambiente (fora do git)
 ├── modules/

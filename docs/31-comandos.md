@@ -308,6 +308,23 @@ rm zz_import_tmp.tofu
 tofu import -var-file=dev.tfvars module.vpc.aws_nat_gateway.main nat-xxxxxxxx
 ```
 
+## Helm delivery-tracking (doc 41)
+
+```bash
+helm lint k8s/helm/delivery-tracking
+helm template delivery-tracking k8s/helm/delivery-tracking -f k8s/helm/delivery-tracking/values-dev.yaml   # sem senha: erro do required
+PG_PASS=$(openssl rand -hex 16)
+helm install postgres k8s/helm/postgres -n algadelivery --create-namespace -f k8s/helm/postgres/values-eks.yaml --set-string credential.password=$PG_PASS
+helm install delivery-tracking k8s/helm/delivery-tracking -n algadelivery -f k8s/helm/delivery-tracking/values-dev.yaml \
+  --set-string database.password=$PG_PASS --set-string ingress.certificateArn=$(tofu output -raw acm_certificate_arn)
+helm list -n algadelivery ; kubectl get hpa -n algadelivery
+helm upgrade delivery-tracking k8s/helm/delivery-tracking -n algadelivery --reuse-values --set autoscaling.minReplicas=3
+helm history delivery-tracking -n algadelivery ; helm rollback delivery-tracking <rev> -n algadelivery
+helm get manifest delivery-tracking -n algadelivery          # o que a revisão aplicou (para diff entre revisões)
+helm uninstall delivery-tracking -n algadelivery ; helm uninstall postgres -n algadelivery
+kubectl delete pvc -l app=postgres -n algadelivery ; kubectl delete ns algadelivery
+```
+
 ## Migrar recursos para um módulo (doc 40)
 
 ```bash

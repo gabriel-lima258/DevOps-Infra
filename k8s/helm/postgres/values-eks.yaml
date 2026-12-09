@@ -1,0 +1,7 @@
+# Override do chart postgres (aula 6.09) para o EKS, SEM alterar o chart.
+# A senha NÃO fica aqui: --set-string credential.password=...
+image:
+  # O padrão do chart (algadelivery:v1.0.0) não existe no Docker Hub:
+  # o Pod ficaria em ImagePullBackOff. A imagem oficial do Postgres resolve.
+  repository: postgres
+  tag: "17.5"

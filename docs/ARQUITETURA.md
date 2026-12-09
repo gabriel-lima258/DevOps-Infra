@@ -276,6 +276,7 @@ Os IDs (`vpc-…`, `igw-…`, `rtb-…`) mudam a cada `destroy`/`apply`; consult
 | Data | Mudança |
 |------|---------|
 | 2026-12-02 | **Código de volta à raiz** com `dev.tfvars`/`prod.tfvars` (`envs/` removido, mesma key de state) · **EKS** (`eks.tofu`: cluster 1.37 nas subnets cluster, IAM role, SG 443, log group 7 dias) · aplicado com `-target` (VPC + EKS), testado e destruído |
+| 2026-12-09 | **Helm chart do delivery-tracking** (`k8s/helm/delivery-tracking`) + override do Postgres (`values-eks.yaml`): instalado no EKS (namespace `algadelivery`), health UP, Flyway no `deliverydb`, HPA 3%/80%, upgrade/rollback; HTTPS pendente (nameservers de `ffadv.net.br` ainda no registro.br); ambiente destruído (doc 41) |
 | 2026-12-08 | **Modularização**: EKS → `modules/eks` (24 recursos + 1 data), ACM → `modules/acm` (3); raiz só com `eks.tofu`/`acm.tofu`; providers kubernetes/helm leem `module.eks.*`; mesmos nomes/tags/chaves (comparação de plans) · caminho A, nada aplicado (doc 40) |
 | 2026-12-08 | **ACM** `*.dev.algadelivery.com.br` validado no **Cloudflare** pelo OpenTofu (provider `cloudflare` 5.29.0) + Ingress com listener **HTTPS** e redirect · não aplicado (doc 39) |
 | 2026-12-08 | **Ingress** por host (`hellojava.dev.algadelivery.com.br`) e por caminho (`/hello`, `/rastreio`) em `k8s/`; domínio no **Cloudflare** (CNAME para o ALB) · não aplicado (doc 38) |
